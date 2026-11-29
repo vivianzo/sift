@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// One moment's photos, sorted into stacks of similar shots, one row per stack. Stacks show up
-/// as they're found.
+/// One moment's photos, sorted into stacks of similar shots. Stacks show up as they're found.
+///
+/// Placeholder layout: one row per stack until the real piles design replaces it.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
 
+  // Placeholder size, local to this temporary layout.
   private let thumbnailSide: CGFloat = 96
 
   var body: some View {
@@ -29,7 +31,7 @@ struct MomentDetailView: View {
       }
     }
     .task(id: moment.id) {
-      await photoStacks.sortIntoStacks([moment])
+      await photoStacks.sortMomentsIfNeeded([moment])
     }
   }
 
@@ -40,40 +42,46 @@ struct MomentDetailView: View {
           .font(.mono)
           .foregroundStyle(.muted)
         LazyVStack(spacing: Spacing.md) {
-          ForEach(stacks) { stack in
-            Card {
-              VStack(alignment: .leading, spacing: Spacing.xs) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                  HStack(spacing: Spacing.xxs) {
-                    ForEach(stack.photosOldestFirst) { photo in
-                      PhotoThumbnail(id: photo.id, side: thumbnailSide)
-                        .frame(width: thumbnailSide, height: thumbnailSide)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-                    }
-                  }
-                }
-                Text(String.counted(stack.photosOldestFirst.count, "shot"))
-                  .font(.note)
-                  .foregroundStyle(.muted)
-                  .padding(.horizontal, Spacing.xxs)
-              }
-            }
-          }
+          ForEach(stacks, content: stackCard)
         }
         if photoStacks.momentsBeingSorted.contains(moment.id) {
-          let sorted = photoStacks.sortedPhotoCount(in: moment)
-          StatusView(
-            .loading(
-              message: "Finding similar shots, \(sorted) of \(moment.photos.count)",
-              progress: Double(sorted) / Double(moment.photos.count))
-          )
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, Spacing.lg)
+          sortingProgress
         }
       }
       .padding(.horizontal, Spacing.xl)
       .padding(.vertical, Spacing.md)
     }
+  }
+
+  private func stackCard(_ stack: Stack) -> some View {
+    Card {
+      VStack(alignment: .leading, spacing: Spacing.xs) {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: Spacing.xxs) {
+            ForEach(stack.photosOldestFirst) { photo in
+              PhotoThumbnail(id: photo.id, side: thumbnailSide)
+                .frame(width: thumbnailSide, height: thumbnailSide)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+            }
+          }
+        }
+        Text(String.counted(stack.photosOldestFirst.count, "shot"))
+          .font(.note)
+          .foregroundStyle(.muted)
+          .padding(.horizontal, Spacing.xxs)
+      }
+    }
+  }
+
+  private var sortingProgress: some View {
+    let sorted = photoStacks.sortedPhotoCount(in: moment)
+    return StatusView(
+      .loading(
+        message: "Finding similar shots, \(sorted) of \(moment.photos.count)",
+        progress: Double(sorted) / Double(moment.photos.count))
+    )
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, Spacing.lg)
   }
 }
 

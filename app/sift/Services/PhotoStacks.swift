@@ -26,17 +26,22 @@ final class PhotoStacks {
     stacksByMoment[moment.id, default: []].reduce(0) { $0 + $1.photosOldestFirst.count }
   }
 
-  /// One moment at a time. Skips moments that are being sorted or whose photos haven't changed.
-  func sortIntoStacks(_ moments: [Moment]) async {
-    for moment in moments where !momentsBeingSorted.contains(moment.id) {
+  /// One moment at a time.
+  func sortMomentsIfNeeded(_ moments: [Moment]) async {
+    for moment in moments where needsSorting(moment) {
       guard !Task.isCancelled else { return }
-      let sortedIDs = stacksByMoment[moment.id]?.flatMap(\.photosOldestFirst).map(\.id)
-      if let sortedIDs, Set(sortedIDs) == Set(moment.photos.map(\.id)) { continue }
-      await sortIntoStacks(moment)
+      await sortPhotosIntoStacks(of: moment)
     }
   }
 
-  private func sortIntoStacks(_ moment: Moment) async {
+  /// False while the moment is being sorted, or once it's sorted and its photos haven't changed.
+  private func needsSorting(_ moment: Moment) -> Bool {
+    guard !momentsBeingSorted.contains(moment.id) else { return false }
+    guard let sortedIDs = stacksByMoment[moment.id]?.flatMap(\.photosOldestFirst).map(\.id) else { return true }
+    return Set(sortedIDs) != Set(moment.photos.map(\.id))
+  }
+
+  private func sortPhotosIntoStacks(of moment: Moment) async {
     momentsBeingSorted.insert(moment.id)
     stacksByMoment[moment.id] = []
     var builder = StackBuilder()
@@ -52,7 +57,7 @@ final class PhotoStacks {
     guard !stacks.isEmpty else { return }
     // Interleaved stacks can close out of order.
     stacksByMoment[moment.id, default: []].append(contentsOf: stacks)
-    stacksByMoment[moment.id]?.sort { $0.start < $1.start }
+    stacksByMoment[moment.id]?.sort { $0.startDate < $1.startDate }
   }
 
   private func visualDistance(_ a: PhotoMeta, _ b: PhotoMeta) -> Double? {

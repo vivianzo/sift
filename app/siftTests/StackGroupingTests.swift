@@ -18,7 +18,7 @@ struct StackGroupingTests {
     let looks = Dictionary(uniqueKeysWithValues: photos.map { ($0.0.id, $0.1) })
     var builder = StackBuilder()
     let closed = photos.flatMap { builder.add($0.0) { a, b in abs(looks[a.id]! - looks[b.id]!) } }
-    return (closed + builder.finish()).sorted { $0.start < $1.start }.map { $0.photosOldestFirst.map(\.id) }
+    return (closed + builder.finish()).sorted { $0.startDate < $1.startDate }.map { $0.photosOldestFirst.map(\.id) }
   }
 
   @Test func noPhotosMeansNoStacks() {

@@ -55,7 +55,7 @@ struct RootView: View {
     guard photoAccess.status == .authorized || photoAccess.status == .limited else { return }
     photoLibrary.loadRecent()
     // Newest first, matching the Moments list.
-    async let stacks: Void = photoStacks.sortIntoStacks(photoLibrary.moments.reversed())
+    async let stacks: Void = photoStacks.sortMomentsIfNeeded(photoLibrary.moments.reversed())
     await momentNames.lookUp(photoLibrary.moments)
     await stacks
   }

@@ -14,7 +14,7 @@ nonisolated struct Stack: Identifiable, Sendable {
     self.photosOldestFirst = sorted
   }
 
-  var start: Date { photosOldestFirst[0].date }
+  var startDate: Date { photosOldestFirst[0].date }
 }
 
 nonisolated extension Stack {
@@ -24,14 +24,12 @@ nonisolated extension Stack {
   static let maxVisualDistance: Double = 0.5
 }
 
-/// Sorts a moment's photos into stacks one photo at a time, handing back each stack as soon as no
-/// later photo can join it.
+/// Builds stacks one photo at a time.
 nonisolated struct StackBuilder {
   /// Stacks that a newly added photo can still join.
   private var openStacks: [[PhotoMeta]] = []
 
-  /// Add photos oldest first. Returns the stacks that `photo` closed. `visualDistance` returns
-  /// nil when Vision couldn't read a photo, and such photos stay alone.
+  /// Add photos oldest first. Returns the stacks that `photo` closed.
   mutating func add(_ photo: PhotoMeta, visualDistance: (PhotoMeta, PhotoMeta) -> Double?) -> [Stack] {
     let isClosed = { (stack: [PhotoMeta]) in
       photo.date.timeIntervalSince(stack.last!.date) > Stack.maxGapBetweenPhotos
@@ -39,6 +37,8 @@ nonisolated struct StackBuilder {
     let closed = openStacks.filter(isClosed)
     openStacks.removeAll(where: isClosed)
 
+    // Join the open stack this photo looks most like, if it's close enough. A nil distance
+    // (Vision couldn't read a photo) never matches, so those photos stay alone.
     let mostAlike = openStacks.indices
       .compactMap { index in
         openStacks[index].compactMap { visualDistance(photo, $0) }.min().map { (index, $0) }
