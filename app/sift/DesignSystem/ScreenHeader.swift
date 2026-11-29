@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The big serif title at the top of a tab, with an optional label above and note below.
+/// The big serif title at the top of a screen, with an optional label above and note below.
 struct ScreenHeader: View {
   var eyebrow: String? = nil
   let title: String

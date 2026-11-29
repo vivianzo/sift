@@ -1,3 +1,4 @@
+import CoreML
 import Observation
 import Vision
 
@@ -13,8 +14,10 @@ final class PhotoStacks {
   @ObservationIgnored private var featurePrintsByPhoto: [String: FeaturePrintObservation] = [:]
   private let library: PhotoLibrary
 
-  init(library: PhotoLibrary) {
+  /// Pass `stacksByMoment` only for previews, to show stacks without running Vision.
+  init(library: PhotoLibrary, stacksByMoment: [Moment.ID: [Stack]] = [:]) {
     self.library = library
+    self.stacksByMoment = stacksByMoment
   }
 
   /// Nil until every photo in the moment is sorted, so cover photos don't change while stacks arrive.
@@ -71,6 +74,13 @@ final class PhotoStacks {
   }
 
   @concurrent private static func featurePrintOffMainThread(of image: CGImage) async -> FeaturePrintObservation? {
-    try? await GenerateImageFeaturePrintRequest().perform(on: image)
+    var request = GenerateImageFeaturePrintRequest()
+    #if targetEnvironment(simulator)
+      // The simulator can't run Vision's model on its default device ("Failed to create espresso
+      // context"), so every photo would end up alone. Phones use the Neural Engine.
+      let cpu = MLComputeDevice.allComputeDevices.first { if case .cpu = $0 { true } else { false } }
+      request.setComputeDevice(cpu, for: .main)
+    #endif
+    return try? await request.perform(on: image)
   }
 }
