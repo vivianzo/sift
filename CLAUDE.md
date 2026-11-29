@@ -2,7 +2,7 @@
 
 On-device iPhone app for sorting concert and trip photos down to favorites. SwiftUI, PhotoKit, Vision, SwiftData. iOS 18+, iPhone only, portrait.
 
-- Plan: `docs/tickets.md` and GitHub issues (milestones M0–M5)
+- Plan: GitHub issues, grouped into milestones M0–M5, with `backlog` for later ideas
 - Look: `docs/design.md`
 - Clickable prototype: `prototype/index.html`
 

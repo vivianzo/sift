@@ -7,7 +7,7 @@ An iPhone app for going through photos after a concert or a trip. It groups phot
 Early. There is a clickable web prototype, and the iOS app hasn't been started yet.
 
 - `prototype/index.html`: open it in a browser to click through the flow
-- `docs/tickets.md`: starter tickets, in order
+- [Issues](https://github.com/vivianzo/sift/issues): the plan, grouped into milestones M0–M5
 - `docs/design.md`: colors, type, and shape
 
 ## Plan
