@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One moment's photos, sorted into stacks of similar shots, one row per stack.
+/// One moment's photos, sorted into stacks of similar shots, one row per stack. Stacks show up
+/// as they're found.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
@@ -11,14 +12,11 @@ struct MomentDetailView: View {
 
   var body: some View {
     Group {
-      switch photoStacks.progress[moment.id] {
-      case .found(let stacks)?:
-        stackRows(stacks)
-      case .finding(let checked, let total)?:
-        StatusView(
-          .loading(message: "Finding similar shots, \(checked) of \(total)", progress: Double(checked) / Double(total)))
-      case nil:
+      let stacks = photoStacks.stacksByMoment[moment.id, default: []]
+      if stacks.isEmpty {
         StatusView(.loading(message: "Finding similar shots"))
+      } else {
+        stackRows(stacks)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -31,7 +29,7 @@ struct MomentDetailView: View {
       }
     }
     .task(id: moment.id) {
-      await photoStacks.find(in: [moment])
+      await photoStacks.sortIntoStacks([moment])
     }
   }
 
@@ -47,20 +45,30 @@ struct MomentDetailView: View {
               VStack(alignment: .leading, spacing: Spacing.xs) {
                 ScrollView(.horizontal, showsIndicators: false) {
                   HStack(spacing: Spacing.xxs) {
-                    ForEach(stack.photos) { photo in
+                    ForEach(stack.photosOldestFirst) { photo in
                       PhotoThumbnail(id: photo.id, side: thumbnailSide)
                         .frame(width: thumbnailSide, height: thumbnailSide)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.small))
                     }
                   }
                 }
-                Text(String.counted(stack.photos.count, "shot"))
+                Text(String.counted(stack.photosOldestFirst.count, "shot"))
                   .font(.note)
                   .foregroundStyle(.muted)
                   .padding(.horizontal, Spacing.xxs)
               }
             }
           }
+        }
+        if photoStacks.momentsBeingSorted.contains(moment.id) {
+          let sorted = photoStacks.sortedPhotoCount(in: moment)
+          StatusView(
+            .loading(
+              message: "Finding similar shots, \(sorted) of \(moment.photos.count)",
+              progress: Double(sorted) / Double(moment.photos.count))
+          )
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, Spacing.lg)
         }
       }
       .padding(.horizontal, Spacing.xl)

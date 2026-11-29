@@ -12,15 +12,29 @@ struct StackGroupingTests {
     (PhotoMeta(id: id, date: start.addingTimeInterval(seconds), location: nil), look)
   }
 
-  /// Groups photos, measuring distance as the difference between their looks.
+  /// Adds photos oldest first, measuring visual distance as the difference between their looks.
+  /// Returns every stack, ordered by start.
   private func stacks(_ photos: [(PhotoMeta, Double)]) -> [[String]] {
     let looks = Dictionary(uniqueKeysWithValues: photos.map { ($0.0.id, $0.1) })
-    return Stack.group(photos.map(\.0)) { a, b in abs(looks[a.id]! - looks[b.id]!) }
-      .map { $0.photos.map(\.id) }
+    var builder = StackBuilder()
+    let closed = photos.flatMap { builder.add($0.0) { a, b in abs(looks[a.id]! - looks[b.id]!) } }
+    return (closed + builder.finish()).sorted { $0.start < $1.start }.map { $0.photosOldestFirst.map(\.id) }
   }
 
   @Test func noPhotosMeansNoStacks() {
-    #expect(Stack.group([]) { _, _ in 0 }.isEmpty)
+    var builder = StackBuilder()
+    #expect(builder.finish().isEmpty)
+  }
+
+  @Test func stackIsHandedBackOnceNoLaterPhotoCanJoin() {
+    var builder = StackBuilder()
+    let first = PhotoMeta(id: "a", date: start, location: nil)
+    let soon = PhotoMeta(id: "b", date: start.addingTimeInterval(Stack.maxGapBetweenPhotos), location: nil)
+    let later = PhotoMeta(id: "c", date: start.addingTimeInterval(3 * Stack.maxGapBetweenPhotos), location: nil)
+    #expect(builder.add(first) { _, _ in 0 }.isEmpty)
+    #expect(builder.add(soon) { _, _ in 0 }.isEmpty)
+    #expect(builder.add(later) { _, _ in 0 }.map { $0.photosOldestFirst.map(\.id) } == [["a", "b"]])
+    #expect(builder.finish().map { $0.photosOldestFirst.map(\.id) } == [["c"]])
   }
 
   @Test func burstIsOneStack() {
@@ -36,20 +50,20 @@ struct StackGroupingTests {
   @Test func blurryShotStaysWithItsBurst() {
     let photos = [
       photo("sharp1", seconds: 0, look: 0),
-      photo("blurry", seconds: 2, look: Stack.maxDistance - 0.01),
+      photo("blurry", seconds: 2, look: Stack.maxVisualDistance - 0.01),
       photo("sharp2", seconds: 4, look: 0.02),
     ]
     #expect(stacks(photos) == [["sharp1", "blurry", "sharp2"]])
   }
 
   @Test func lookAlikesFarApartInTimeDontStack() {
-    let photos = [photo("a", seconds: 0, look: 0), photo("b", seconds: Stack.maxGap + 1, look: 0)]
+    let photos = [photo("a", seconds: 0, look: 0), photo("b", seconds: Stack.maxGapBetweenPhotos + 1, look: 0)]
     #expect(stacks(photos) == [["a"], ["b"]])
   }
 
   @Test func gapIsMeasuredFromTheStacksLastPhoto() {
     // Each shot is within the gap of the one before, so a long, steady burst stays together.
-    let burst = (0..<4).map { photo("b\($0)", seconds: Double($0) * (Stack.maxGap - 5), look: 0) }
+    let burst = (0..<4).map { photo("b\($0)", seconds: Double($0) * (Stack.maxGapBetweenPhotos - 5), look: 0) }
     #expect(stacks(burst) == [["b0", "b1", "b2", "b3"]])
   }
 
@@ -76,7 +90,10 @@ struct StackGroupingTests {
 
   @Test func photosVisionCouldntReadStayAlone() {
     let photos = (0..<3).map { PhotoMeta(id: "p\($0)", date: start.addingTimeInterval(Double($0)), location: nil) }
-    let result = Stack.group(photos) { a, b in a.id == "p1" || b.id == "p1" ? nil : 0 }
-    #expect(result.map { $0.photos.map(\.id) } == [["p0", "p2"], ["p1"]])
+    var builder = StackBuilder()
+    for photo in photos {
+      _ = builder.add(photo) { a, b in a.id == "p1" || b.id == "p1" ? nil : 0 }
+    }
+    #expect(builder.finish().map { $0.photosOldestFirst.map(\.id) } == [["p0", "p2"], ["p1"]])
   }
 }

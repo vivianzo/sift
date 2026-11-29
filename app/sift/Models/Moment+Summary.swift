@@ -8,9 +8,9 @@ extension Moment {
     if let stacks, !stacks.isEmpty {
       // `sorted` isn't stable, so ties go to the earlier stack explicitly.
       let biggest = stacks.enumerated()
-        .sorted { ($0.element.photos.count, $1.offset) > ($1.element.photos.count, $0.offset) }
+        .sorted { ($0.element.photosOldestFirst.count, $1.offset) > ($1.element.photosOldestFirst.count, $0.offset) }
         .prefix(3)
-      return biggest.map { $0.element.photos[$0.element.photos.count / 2] }
+      return biggest.map { $0.element.photosOldestFirst[$0.element.photosOldestFirst.count / 2] }
     }
     guard photos.count > 3 else { return photos }
     return [photos[0], photos[photos.count / 2], photos[photos.count - 1]]

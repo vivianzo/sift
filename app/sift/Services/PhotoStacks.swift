@@ -4,58 +4,68 @@ import Vision
 /// Each moment's photos sorted into stacks of near-duplicates, found with Vision on the device.
 @Observable
 final class PhotoStacks {
-  enum Progress {
-    case finding(checked: Int, of: Int)
-    case found([Stack])
-  }
+  /// Oldest first. A moment's list grows while it's being sorted, as each stack is completed.
+  private(set) var stacksByMoment: [Moment.ID: [Stack]] = [:]
+  private(set) var momentsBeingSorted: Set<Moment.ID> = []
 
-  private(set) var progress: [Moment.ID: Progress] = [:]
-
-  /// Feature prints by photo ID, kept for the app's lifetime so reloads only look at new photos.
-  /// Photos Vision couldn't read have no entry.
-  @ObservationIgnored private var featurePrints: [String: FeaturePrintObservation] = [:]
+  /// Kept for the app's lifetime so reloads only look at new photos. Photos Vision couldn't read
+  /// have no entry.
+  @ObservationIgnored private var featurePrintsByPhoto: [String: FeaturePrintObservation] = [:]
   private let library: PhotoLibrary
 
   init(library: PhotoLibrary) {
     self.library = library
   }
 
-  /// The moment's stacks, or nil while they're still being found.
-  func stacks(for moment: Moment) -> [Stack]? {
-    guard case .found(let stacks)? = progress[moment.id] else { return nil }
-    return stacks
+  /// Nil until every photo in the moment is sorted, so cover photos don't change while stacks arrive.
+  func finishedStacks(for moment: Moment) -> [Stack]? {
+    momentsBeingSorted.contains(moment.id) ? nil : stacksByMoment[moment.id]
   }
 
-  /// Finds stacks for each moment in turn, skipping ones that are done or already in progress.
-  func find(in moments: [Moment]) async {
-    for moment in moments {
+  func sortedPhotoCount(in moment: Moment) -> Int {
+    stacksByMoment[moment.id, default: []].reduce(0) { $0 + $1.photosOldestFirst.count }
+  }
+
+  /// One moment at a time. Skips moments that are being sorted or whose photos haven't changed.
+  func sortIntoStacks(_ moments: [Moment]) async {
+    for moment in moments where !momentsBeingSorted.contains(moment.id) {
       guard !Task.isCancelled else { return }
-      switch progress[moment.id] {
-      case .finding?:
-        continue
-      case .found(let stacks)? where Set(stacks.flatMap(\.photos).map(\.id)) == Set(moment.photos.map(\.id)):
-        continue
-      default:
-        await find(in: moment)
-      }
+      let sortedIDs = stacksByMoment[moment.id]?.flatMap(\.photosOldestFirst).map(\.id)
+      if let sortedIDs, Set(sortedIDs) == Set(moment.photos.map(\.id)) { continue }
+      await sortIntoStacks(moment)
     }
   }
 
-  private func find(in moment: Moment) async {
-    for (index, photo) in moment.photos.enumerated() {
-      progress[moment.id] = .finding(checked: index, of: moment.photos.count)
-      guard featurePrints[photo.id] == nil, let image = await library.analysisImage(for: photo.id) else { continue }
-      featurePrints[photo.id] = await Self.featurePrint(of: image)
+  private func sortIntoStacks(_ moment: Moment) async {
+    momentsBeingSorted.insert(moment.id)
+    stacksByMoment[moment.id] = []
+    var builder = StackBuilder()
+    for photo in moment.photos {
+      await loadFeaturePrintIfNeeded(for: photo)
+      add(builder.add(photo, visualDistance: visualDistance), to: moment)
     }
-    let stacks = Stack.group(moment.photos) { a, b in
-      guard let printA = featurePrints[a.id], let printB = featurePrints[b.id] else { return nil }
-      return try? printA.distance(to: printB)
-    }
-    progress[moment.id] = .found(stacks)
+    add(builder.finish(), to: moment)
+    momentsBeingSorted.remove(moment.id)
   }
 
-  /// Runs Vision off the main thread.
-  @concurrent private static func featurePrint(of image: CGImage) async -> FeaturePrintObservation? {
+  private func add(_ stacks: [Stack], to moment: Moment) {
+    guard !stacks.isEmpty else { return }
+    // Interleaved stacks can close out of order.
+    stacksByMoment[moment.id, default: []].append(contentsOf: stacks)
+    stacksByMoment[moment.id]?.sort { $0.start < $1.start }
+  }
+
+  private func visualDistance(_ a: PhotoMeta, _ b: PhotoMeta) -> Double? {
+    guard let printA = featurePrintsByPhoto[a.id], let printB = featurePrintsByPhoto[b.id] else { return nil }
+    return try? printA.distance(to: printB)
+  }
+
+  private func loadFeaturePrintIfNeeded(for photo: PhotoMeta) async {
+    guard featurePrintsByPhoto[photo.id] == nil, let image = await library.analysisImage(for: photo.id) else { return }
+    featurePrintsByPhoto[photo.id] = await Self.featurePrintOffMainThread(of: image)
+  }
+
+  @concurrent private static func featurePrintOffMainThread(of image: CGImage) async -> FeaturePrintObservation? {
     try? await GenerateImageFeaturePrintRequest().perform(on: image)
   }
 }
