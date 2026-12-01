@@ -23,6 +23,8 @@ struct StackPile: View {
       .font(.mono)
       .foregroundStyle(.muted)
     }
+    // The tilted photos poke out past the frame. Keep taps inside it.
+    .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(String.counted(stack.photosOldestFirst.count, "similar shot")) from \(stack.timeText)")
   }
