@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// A stack drawn as a pile of up to three photos, the cover on top, with a count badge.
+/// A stack drawn as a pile of up to three photos, the cover on top, with a count badge. Smaller
+/// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
+/// no badge.
 struct StackPile: View {
   let stack: Stack
 
@@ -41,7 +43,7 @@ struct StackPile: View {
       .clipShape(RoundedRectangle(cornerRadius: Radius.small))
       .padding(Spacing.xxs)
       .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
-      .photoShadow()
+      .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
   }
 
   @ViewBuilder private var countBadge: some View {
@@ -59,8 +61,10 @@ struct StackPile: View {
 
 #Preview {
   // Previews have no photo library, so thumbnails show their placeholder.
+  // 5 shots, 2 shots, and a single photo.
   HStack(alignment: .top, spacing: Spacing.lg) {
     StackPile(stack: Stack.previewConcert[0])
+    StackPile(stack: Stack.previewConcert[4])
     StackPile(stack: Stack.previewConcert[2])
   }
   .padding(Spacing.xl)

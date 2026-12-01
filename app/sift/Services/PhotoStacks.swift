@@ -14,7 +14,7 @@ final class PhotoStacks {
   @ObservationIgnored private var featurePrintsByPhoto: [String: FeaturePrintObservation] = [:]
   private let library: PhotoLibrary
 
-  /// Pass `stacksByMoment` only for previews, to show stacks without running Vision.
+  /// Moments in `stacksByMoment` start out sorted, and Vision only runs for the rest.
   init(library: PhotoLibrary, stacksByMoment: [Moment.ID: [Stack]] = [:]) {
     self.library = library
     self.stacksByMoment = stacksByMoment

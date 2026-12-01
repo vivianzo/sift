@@ -34,22 +34,8 @@ struct MomentDetailView: View {
         .font(.note)
         .foregroundStyle(.muted)
     } else {
-      findingProgress
-    }
-  }
-
-  private var findingProgress: some View {
-    let sorted = photoStacks.sortedPhotoCount(in: moment)
-    return VStack(alignment: .leading, spacing: Spacing.xs) {
-      HStack {
-        Text("Finding similar shots")
-        Spacer()
-        Text("\(sorted) of \(moment.photos.count)")
-      }
-      .font(.note)
-      .foregroundStyle(.muted)
-      ProgressView(value: Double(sorted), total: Double(moment.photos.count))
-        .tint(.highlight)
+      ProgressBar(
+        label: "Finding similar shots", done: photoStacks.sortedPhotoCount(in: moment), total: moment.photos.count)
     }
   }
 
@@ -67,7 +53,7 @@ struct MomentDetailView: View {
     MomentDetailView(moment: .previewConcert, name: "TD Garden, Boston")
   }
   .environment(PhotoLibrary())
-  .environment(PhotoStacks.previewConcert)
+  .environment(PhotoStacks(library: PhotoLibrary(), stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert]))
 }
 
 #Preview("Finding stacks") {

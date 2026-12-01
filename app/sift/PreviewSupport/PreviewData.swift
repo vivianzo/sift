@@ -40,10 +40,3 @@ extension Moment {
       }
     })!
 }
-
-extension PhotoStacks {
-  /// The concert moment, already sorted into stacks.
-  static var previewConcert: PhotoStacks {
-    PhotoStacks(library: PhotoLibrary(), stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert])
-  }
-}
