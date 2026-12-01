@@ -15,3 +15,28 @@ extension Moment {
       )
     })!
 }
+
+extension Stack {
+  /// Bursts of 5, 3, 1, 4, and 2 shots from `Moment.previewConcert`, in order.
+  static let previewConcert: [Stack] = {
+    var remaining = Moment.previewConcert.photos[...]
+    return [5, 3, 1, 4, 2].compactMap { size in
+      defer { remaining = remaining.dropFirst(size) }
+      return Stack(photos: Array(remaining.prefix(size)))
+    }
+  }()
+}
+
+extension Moment {
+  /// Five bursts at TD Garden, 20 minutes apart, shots 2 seconds apart.
+  static let previewConcert = Moment(
+    photos: [5, 3, 1, 4, 2].enumerated().flatMap { burst, size in
+      (0..<size).map { shot in
+        PhotoMeta(
+          id: "concert-\(burst)-\(shot)",
+          date: Date(timeIntervalSince1970: 1_793_581_200 + Double(burst) * 1_200 + Double(shot) * 2),
+          location: CLLocation(latitude: 42.3662 + Double(burst) * 0.0002, longitude: -71.0621)
+        )
+      }
+    })!
+}
