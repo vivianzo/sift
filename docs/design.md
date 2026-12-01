@@ -4,15 +4,17 @@ Current direction: cream stationery, navy ink, one rose accent. Upscale but stil
 
 ## Color
 
-| Swift (`Color.`) | Light     | Dark      | Use                                   |
-|------------------|-----------|-----------|---------------------------------------|
-| `canvas`         | `#F5F0E8` | `#0F1328` | App background (cream / deep navy)    |
-| `paper`          | `#FFFDF8` | `#192040` | Cards                                 |
-| `ink`            | `#1E2643` | `#F2EBE0` | Text, primary buttons                 |
-| `highlight`      | `#C2607A` | `#E59BB0` | Progress, hearts, selection, eyebrows |
-| `hairline`       | `#E4DBCD` | `#2B3257` | Hairline borders                      |
-| `muted`          | `#6F6E7C` | `#A3A4B8` | Secondary text                        |
-| `accentColor`    | `#1E2643` | `#E59BB0` | System tint: buttons, links, tab bar  |
+Sift is light mode only (`UIUserInterfaceStyle` is `Light` in `app/Info.plist`), so each color has one value.
+
+| Swift (`Color.`) | Value     | Use                                   |
+|------------------|-----------|---------------------------------------|
+| `canvas`         | `#F5F0E8` | App background (cream)                |
+| `paper`          | `#FFFDF8` | Cards                                 |
+| `ink`            | `#1E2643` | Text, primary buttons                 |
+| `highlight`      | `#C2607A` | Progress, hearts, selection, eyebrows |
+| `hairline`       | `#E4DBCD` | Hairline borders                      |
+| `muted`          | `#6F6E7C` | Secondary text                        |
+| `accentColor`    | `#1E2643` | System tint: buttons, links, tab bar  |
 
 Colors live in `Assets.xcassets`. Xcode generates the Swift names, so use `.foregroundStyle(.ink)` or `Color.canvas`.
 

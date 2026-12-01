@@ -18,9 +18,13 @@ struct PhotoThumbnail: View {
           Image(uiImage: image)
             .resizable()
             .scaledToFill()
+            // The image overflows the frame to fill it. `clipped()` only hides the overflow, so
+            // without this it would catch taps meant for whatever is next to the thumbnail.
+            .allowsHitTesting(false)
         }
       }
       .clipped()
+      .contentShape(Rectangle())
       .task(id: id) {
         let pixels = side * displayScale
         for await image in library.thumbnails(for: id, size: CGSize(width: pixels, height: pixels)) {
