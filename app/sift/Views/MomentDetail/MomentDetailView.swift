@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found. Tapping a pile opens it below its row to show every shot.
+/// they're found. Tapping a pile opens it full screen to show every shot.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
-  @State private var openStackID: Stack.ID?
+  @State private var openStack: Stack?
+  @Namespace private var pileZoom
+
+  private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
   var body: some View {
     ScrollView {
@@ -25,6 +28,10 @@ struct MomentDetailView: View {
     .task(id: moment.id) {
       await photoStacks.sortMomentsIfNeeded([moment])
     }
+    .fullScreenCover(item: $openStack) { stack in
+      OpenStackView(stack: stack)
+        .navigationTransition(.zoom(sourceID: stack.id, in: pileZoom))
+    }
   }
 
   @ViewBuilder private var progress: some View {
@@ -38,50 +45,18 @@ struct MomentDetailView: View {
     }
   }
 
-  /// Two piles per row. An opened stack spans the full width under its row, so this isn't a
-  /// `LazyVGrid`.
   private var piles: some View {
-    let stacks = photoStacks.stacksByMoment[moment.id, default: []]
-    let rows = stride(from: 0, to: stacks.count, by: 2).map { Array(stacks[$0..<min($0 + 2, stacks.count)]) }
-    return LazyVStack(spacing: Spacing.xxl) {
-      ForEach(rows, id: \.first?.id) { row in
-        HStack(alignment: .top, spacing: Spacing.lg) {
-          ForEach(row) { stack in
-            pileButton(stack)
-          }
-          if row.count == 1 {
-            Color.clear.frame(maxWidth: .infinity)
-          }
+    LazyVGrid(columns: columns, spacing: Spacing.xxl) {
+      ForEach(photoStacks.stacksByMoment[moment.id, default: []]) { stack in
+        Button {
+          openStack = stack
+        } label: {
+          StackPile(stack: stack)
         }
-        if let open = row.first(where: { $0.id == openStackID }) {
-          StackShots(stack: open) { toggle(open) }
-            .transition(.opacity.combined(with: .move(edge: .top)))
-        }
+        .buttonStyle(.plain)
+        .matchedTransitionSource(id: stack.id, in: pileZoom)
+        .accessibilityHint("Shows every shot")
       }
-    }
-  }
-
-  @ViewBuilder private func pileButton(_ stack: Stack) -> some View {
-    if stack.photosOldestFirst.count > 1 {
-      Button {
-        toggle(stack)
-      } label: {
-        StackPile(stack: stack)
-      }
-      .buttonStyle(.plain)
-      .frame(maxWidth: .infinity)
-      .accessibilityAddTraits(openStackID == stack.id ? .isSelected : [])
-      .accessibilityHint(openStackID == stack.id ? "Closes the stack" : "Shows every shot")
-    } else {
-      // A single photo has nothing more to show.
-      StackPile(stack: stack)
-        .frame(maxWidth: .infinity)
-    }
-  }
-
-  private func toggle(_ stack: Stack) {
-    withAnimation(.snappy) {
-      openStackID = openStackID == stack.id ? nil : stack.id
     }
   }
 }

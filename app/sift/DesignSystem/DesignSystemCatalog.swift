@@ -9,6 +9,7 @@ private struct DesignSystemCatalog: View {
     ("Muted", .muted),
     ("Hairline", .hairline),
     ("Highlight", .highlight),
+    ("Dimmed", .dimmed),
     ("AccentColor", .accentColor),
   ]
 
