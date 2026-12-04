@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// An opened stack: every shot, oldest first, laid out like the piles on the moment screen, over
-/// a dimmed moment. The shots fly out of their pile when it opens and back into it when it closes.
+/// An opened stack: every shot, laid out like the piles on the moment screen, over a dimmed
+/// moment. The best guess comes first, then the rest oldest first. The shots fly out of their pile when it opens and back into it when it closes.
 struct OpenStackView: View {
   let stack: Stack
   /// Where the pile's photos are drawn, in screen coordinates.
@@ -18,6 +18,7 @@ struct OpenStackView: View {
   private let tilts: [Angle] = [.degrees(-5), .degrees(4)]
   /// How long each shot waits after the one before it.
   private let stagger = 0.03
+  private let closeDuration = 0.35
 
   var body: some View {
     ZStack {
@@ -28,7 +29,7 @@ struct OpenStackView: View {
         header
         ScrollView {
           LazyVGrid(columns: columns, spacing: Spacing.xxl) {
-            ForEach(Array(stack.photosOldestFirst.enumerated()), id: \.element.id) { index, photo in
+            ForEach(Array(shots.enumerated()), id: \.element.id) { index, photo in
               shot(photo, index: index)
             }
           }
@@ -47,6 +48,11 @@ struct OpenStackView: View {
     }
   }
 
+  private var shots: [PhotoMeta] {
+    guard let best = stack.bestGuess?.photo else { return stack.photosOldestFirst }
+    return [best] + stack.photosOldestFirst.filter { $0.id != best.id }
+  }
+
   private var header: some View {
     HStack(alignment: .firstTextBaseline) {
       VStack(alignment: .leading, spacing: Spacing.xxs) {
@@ -59,9 +65,11 @@ struct OpenStackView: View {
       }
       Spacer()
       Button("Close", systemImage: "xmark") {
-        withAnimation(.spring(duration: 0.4, bounce: 0.1)) {
-          isOpen = false
-        } completion: {
+        withAnimation(.smooth(duration: closeDuration)) { isOpen = false }
+        Task {
+          // Every shot has its own delay, so wait for the last one to land on the pile.
+          let lastLanding = closeDuration + stagger * Double(shots.count - 1) + 0.05
+          try? await Task.sleep(for: .seconds(lastLanding))
           close()
         }
       }
@@ -105,7 +113,13 @@ struct OpenStackView: View {
     }
     // The pile's cover is drawn on top while the shots are on the pile.
     .zIndex(Double(pileIndex.map { $0 + 1 } ?? 0))
-    .animation(.spring(duration: 0.5, bounce: 0.2).delay(Double(index) * stagger), value: isOpen)
+    // Shots leave the pile first to last and come back last to first.
+    .animation(
+      isOpen
+        ? .spring(duration: 0.5, bounce: 0.2).delay(Double(index) * stagger)
+        : .smooth(duration: closeDuration).delay(Double(shots.count - 1 - index) * stagger),
+      value: isOpen
+    )
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(isBestGuess ? "Best guess, \(reasons)" : "Shot")
   }
@@ -136,7 +150,7 @@ struct OpenStackView: View {
       .padding(.horizontal, Spacing.xs)
       .padding(.vertical, Spacing.xxs)
       .background(.highlight, in: RoundedRectangle(cornerRadius: Radius.small))
-      .offset(x: -Spacing.xs, y: -Spacing.sm)
+      .padding(Spacing.xs)
   }
 }
 
