@@ -113,7 +113,9 @@ func drawShot(hue: Double, compositionSeed: UInt64, shift: CGFloat, blurry: Bool
     ] as CFArray,
     locations: [0, 1])!
   context.drawLinearGradient(
-    gradient, start: CGPoint(x: shift, y: 0), end: CGPoint(x: CGFloat(width), y: CGFloat(height)), options: [])
+    gradient, start: CGPoint(x: shift, y: 0), end: CGPoint(x: CGFloat(width), y: CGFloat(height)),
+    // The gradient starts `shift` in from the corner. Without this the corner before it stays black.
+    options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
   for _ in 0..<7 {
     let size = 80 + random.next() * 260
     let rect = CGRect(
