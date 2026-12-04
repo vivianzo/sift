@@ -2,7 +2,8 @@ import CoreML
 import Observation
 import Vision
 
-/// Each moment's photos sorted into stacks of near-duplicates, found with Vision on the device.
+/// Each moment's photos sorted into stacks of near-duplicates, each with a best guess, found with
+/// Vision on the device.
 @Observable
 final class PhotoStacks {
   /// Oldest first. A moment's list grows while it's being sorted, as each stack is completed.
@@ -12,6 +13,7 @@ final class PhotoStacks {
   /// Kept for the app's lifetime so reloads only look at new photos. Photos Vision couldn't read
   /// have no entry.
   @ObservationIgnored private var featurePrintsByPhoto: [String: FeaturePrintObservation] = [:]
+  @ObservationIgnored private var scoresByPhoto: [String: ShotScore] = [:]
   private let library: PhotoLibrary
 
   /// Moments in `stacksByMoment` start out sorted, and Vision only runs for the rest.
@@ -49,7 +51,7 @@ final class PhotoStacks {
     stacksByMoment[moment.id] = []
     var builder = StackBuilder()
     for photo in moment.photos {
-      await loadFeaturePrintIfNeeded(for: photo)
+      await analyzeIfNeeded(photo)
       add(builder.add(photo, visualDistance: visualDistance), to: moment)
     }
     add(builder.finish(), to: moment)
@@ -58,8 +60,13 @@ final class PhotoStacks {
 
   private func add(_ stacks: [Stack], to moment: Moment) {
     guard !stacks.isEmpty else { return }
+    let guessed = stacks.map { stack in
+      var stack = stack
+      stack.bestGuess = BestGuess.pick(from: stack.photosOldestFirst, scores: scoresByPhoto)
+      return stack
+    }
     // Interleaved stacks can close out of order.
-    stacksByMoment[moment.id, default: []].append(contentsOf: stacks)
+    stacksByMoment[moment.id, default: []].append(contentsOf: guessed)
     stacksByMoment[moment.id]?.sort { $0.startDate < $1.startDate }
   }
 
@@ -68,19 +75,40 @@ final class PhotoStacks {
     return try? printA.distance(to: printB)
   }
 
-  private func loadFeaturePrintIfNeeded(for photo: PhotoMeta) async {
-    guard featurePrintsByPhoto[photo.id] == nil, let image = await library.analysisImage(for: photo.id) else { return }
-    featurePrintsByPhoto[photo.id] = await Self.featurePrintOffMainThread(of: image)
+  /// Fetches the photo once for both the feature print and the score.
+  private func analyzeIfNeeded(_ photo: PhotoMeta) async {
+    guard featurePrintsByPhoto[photo.id] == nil || scoresByPhoto[photo.id] == nil,
+      let image = await library.analysisImage(for: photo.id)
+    else { return }
+    let (featurePrint, score) = await Self.analyzeOffMainThread(image)
+    featurePrintsByPhoto[photo.id] = featurePrint
+    scoresByPhoto[photo.id] = score
   }
 
-  @concurrent private static func featurePrintOffMainThread(of image: CGImage) async -> FeaturePrintObservation? {
-    var request = GenerateImageFeaturePrintRequest()
+  @concurrent private static func analyzeOffMainThread(_ image: CGImage) async -> (FeaturePrintObservation?, ShotScore?)
+  {
+    var printRequest = GenerateImageFeaturePrintRequest()
+    var faceRequest = DetectFaceCaptureQualityRequest()
     #if targetEnvironment(simulator)
-      // The simulator can't run Vision's model on its default device ("Failed to create espresso
-      // context"), so every photo would end up alone. Phones use the Neural Engine.
+      // The simulator can't run Vision's models on their default device ("Failed to create
+      // espresso context"). Phones use the Neural Engine. Face capture quality fails on every
+      // simulator device, so shots there are scored on sharpness only.
       let cpu = MLComputeDevice.allComputeDevices.first { if case .cpu = $0 { true } else { false } }
-      request.setComputeDevice(cpu, for: .main)
+      printRequest.setComputeDevice(cpu, for: .main)
+      faceRequest.setComputeDevice(cpu, for: .main)
     #endif
-    return try? await request.perform(on: image)
+    let featurePrint = try? await printRequest.perform(on: image)
+    let faces = (try? await faceRequest.perform(on: image)) ?? []
+    let score = Sharpness.score(of: image).map { ShotScore(sharpness: $0, faceQuality: faceQuality(from: faces)) }
+    return (featurePrint, score)
+  }
+
+  /// The worst face's quality, ignoring faces smaller than 1% of the photo (people in the
+  /// background). Nil when there are no such faces.
+  nonisolated private static func faceQuality(from faces: [FaceObservation]) -> Double? {
+    faces
+      .filter { $0.boundingBox.width * $0.boundingBox.height >= 0.01 }
+      .compactMap { $0.captureQuality.map { Double($0.score) } }
+      .min()
   }
 }

@@ -1,9 +1,9 @@
 import Foundation
 
 extension Stack {
-  /// The shot that represents the stack: the middle one, until there are best picks.
+  /// The shot that represents the stack: the best guess, or the middle shot until it's scored.
   var coverPhoto: PhotoMeta {
-    photosOldestFirst[photosOldestFirst.count / 2]
+    bestGuess?.photo ?? photosOldestFirst[photosOldestFirst.count / 2]
   }
 
   /// Up to three photos to draw as a pile, bottom first, with the cover on top.
