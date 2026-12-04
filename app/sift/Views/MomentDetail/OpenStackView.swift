@@ -7,7 +7,7 @@ struct OpenStackView: View {
 
   @Environment(\.dismiss) private var dismiss
 
-  private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
+  private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg, alignment: .top), count: 2)
   /// The longest side a shot is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
 
@@ -44,15 +44,40 @@ struct OpenStackView: View {
         .background(.paper, in: Circle())
     }
     .padding(.horizontal, Spacing.xl)
-    .padding(.top, Spacing.sm)
+    .padding(.vertical, Spacing.sm)
+    .background(.dimmed)
   }
 
   private func shot(_ photo: PhotoMeta) -> some View {
-    PhotoThumbnail(id: photo.id, side: thumbnailSide)
-      .aspectRatio(3 / 4, contentMode: .fit)
-      .clipShape(RoundedRectangle(cornerRadius: Radius.small))
-      .padding(Spacing.xxs)
-      .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
+    let isBestGuess = stack.photosOldestFirst.count > 1 && stack.bestGuess?.photo.id == photo.id
+    let reasons = stack.bestGuess?.reasons.map(\.rawValue).joined(separator: " · ") ?? ""
+    return VStack(alignment: .leading, spacing: Spacing.sm) {
+      PhotoThumbnail(id: photo.id, side: thumbnailSide)
+        .aspectRatio(3 / 4, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+        .padding(Spacing.xxs)
+        .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
+        .overlay(alignment: .topLeading) {
+          if isBestGuess { bestGuessBadge }
+        }
+      if isBestGuess {
+        Text(reasons)
+          .font(.mono)
+          .foregroundStyle(.paper)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(isBestGuess ? "Best guess, \(reasons)" : "Shot")
+  }
+
+  private var bestGuessBadge: some View {
+    Label("Best guess", systemImage: "star.fill")
+      .font(.mono)
+      .foregroundStyle(.paper)
+      .padding(.horizontal, Spacing.xs)
+      .padding(.vertical, Spacing.xxs)
+      .background(.highlight, in: RoundedRectangle(cornerRadius: Radius.small))
+      .offset(x: -Spacing.xs, y: -Spacing.sm)
   }
 }
 
