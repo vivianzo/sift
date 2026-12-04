@@ -86,11 +86,6 @@ private struct DesignSystemCatalog: View {
   }
 }
 
-#Preview("Light") {
+#Preview {
   DesignSystemCatalog()
-}
-
-#Preview("Dark") {
-  DesignSystemCatalog()
-    .preferredColorScheme(.dark)
 }
