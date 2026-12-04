@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found. Tapping a pile opens it full screen to show every shot.
+/// they're found. Tapping a pile spreads its shots out over the moment.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
   @State private var openStack: Stack?
-  @Namespace private var pileZoom
+  @State private var pileFrames: [Stack.ID: CGRect] = [:]
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -28,9 +28,10 @@ struct MomentDetailView: View {
     .task(id: moment.id) {
       await photoStacks.sortMomentsIfNeeded([moment])
     }
+    // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
-      OpenStackView(stack: stack)
-        .navigationTransition(.zoom(sourceID: stack.id, in: pileZoom))
+      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero) { show(nil) }
+        .presentationBackground(.clear)
     }
   }
 
@@ -49,15 +50,28 @@ struct MomentDetailView: View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
       ForEach(photoStacks.stacksByMoment[moment.id, default: []]) { stack in
         Button {
-          openStack = stack
+          show(stack)
         } label: {
           StackPile(stack: stack)
+            .onGeometryChange(for: CGRect.self) { proxy in
+              // Just the photos: they're the top of the pile, 3:4 like the shots.
+              let frame = proxy.frame(in: .global)
+              return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.width * 4 / 3)
+            } action: { frame in
+              pileFrames[stack.id] = frame
+            }
         }
         .buttonStyle(.plain)
-        .matchedTransitionSource(id: stack.id, in: pileZoom)
+        .opacity(openStack?.id == stack.id ? 0 : 1)
         .accessibilityHint("Shows every shot")
       }
     }
+  }
+
+  private func show(_ stack: Stack?) {
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction) { openStack = stack }
   }
 }
 
