@@ -5,7 +5,6 @@ import Foundation
 nonisolated struct Stack: Identifiable, Sendable {
   let id: String
   let photosOldestFirst: [PhotoMeta]
-  /// Set once the stack's shots are scored.
   var bestGuess: BestGuess?
 
   /// Returns nil for an empty list, so every stack has at least one photo.

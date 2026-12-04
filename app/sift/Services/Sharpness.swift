@@ -1,46 +1,39 @@
 import Accelerate
 import CoreGraphics
 
+/// How much fine detail a photo has. Higher is sharper. Only comparable between photos of the same
+/// scene, like the shots in one stack.
 nonisolated enum Sharpness {
-  /// How much fine detail a photo has: the variance of its edges (a Laplacian filter over the
-  /// grayscale image). Blur smooths edges away, so higher is sharper. Only comparable between
-  /// photos of the same scene, like the shots in one stack. Nil if the image can't be read.
   static func score(of image: CGImage) -> Double? {
-    let width = image.width
-    let height = image.height
-    guard width > 2, height > 2 else { return nil }
+    guard let gray = grayscale(image) else { return nil }
+    return variance(of: edges(in: gray))
+  }
 
-    var gray = [UInt8](repeating: 0, count: width * height)
-    let drawn = gray.withUnsafeMutableBytes { pixels in
-      guard
-        let context = CGContext(
-          data: pixels.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-      else { return false }
-      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-      return true
-    }
-    guard drawn else { return nil }
+  /// Brightness only, since sharpness doesn't depend on color.
+  private static func grayscale(_ image: CGImage) -> vImage.PixelBuffer<vImage.PlanarF>? {
+    guard
+      var format = vImage_CGImageFormat(
+        bitsPerComponent: 32, bitsPerPixel: 32, colorSpace: CGColorSpaceCreateDeviceGray(),
+        bitmapInfo: CGBitmapInfo(
+          rawValue: CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+            | CGImageAlphaInfo.none.rawValue))
+    else { return nil }
+    return try? vImage.PixelBuffer(cgImage: image, cgImageFormat: &format, pixelFormat: vImage.PlanarF.self)
+  }
 
-    var brightness = gray.map(Float.init)
-    var edges = [Float](repeating: 0, count: width * height)
-    let laplacian: [Float] = [0, 1, 0, 1, -4, 1, 0, 1, 0]
-    let error = brightness.withUnsafeMutableBufferPointer { source in
-      edges.withUnsafeMutableBufferPointer { destination in
-        var sourceBuffer = vImage_Buffer(
-          data: source.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width),
-          rowBytes: width * MemoryLayout<Float>.stride)
-        var destinationBuffer = vImage_Buffer(
-          data: destination.baseAddress, height: vImagePixelCount(height), width: vImagePixelCount(width),
-          rowBytes: width * MemoryLayout<Float>.stride)
-        return vImageConvolve_PlanarF(
-          &sourceBuffer, &destinationBuffer, nil, 0, 0, laplacian, 3, 3, 0, vImage_Flags(kvImageEdgeExtend))
-      }
-    }
-    guard error == kvImageNoError else { return nil }
+  /// A Laplacian filter: each pixel minus the average of its four neighbors. It's near zero where
+  /// brightness changes smoothly and large at sharp edges.
+  private static func edges(in gray: vImage.PixelBuffer<vImage.PlanarF>) -> [Float] {
+    let laplacian = vImage.ConvolutionKernel2D<Float>(values: [0, 1, 0, 1, -4, 1, 0, 1, 0], width: 3, height: 3)
+    let edges = vImage.PixelBuffer<vImage.PlanarF>(size: gray.size)
+    gray.convolve(with: laplacian, edgeMode: .extend, destination: edges)
+    return edges.array
+  }
 
-    let mean = vDSP.mean(edges)
-    let meanSquare = vDSP.meanSquare(edges)
-    return Double(meanSquare - mean * mean)
+  /// Blur softens edges, so a blurry photo's edge values stay close together and a sharp photo's
+  /// spread out.
+  private static func variance(of values: [Float]) -> Double {
+    let mean = vDSP.mean(values)
+    return Double(vDSP.meanSquare(values) - mean * mean)
   }
 }
