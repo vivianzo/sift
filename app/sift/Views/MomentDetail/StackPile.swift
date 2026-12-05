@@ -5,11 +5,11 @@ import SwiftUI
 /// no badge.
 struct StackPile: View {
   static let photoAspectRatio: CGFloat = 3 / 4
+  /// For the two photos under the cover, top down.
+  static let tiltsUnderCover: [Angle] = [.degrees(4), .degrees(-5)]
 
   let stack: Stack
 
-  /// Tilts for the photos under the cover, bottom first.
-  private let tilts: [Angle] = [.degrees(-5), .degrees(4)]
   /// The longest side a pile is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
 
@@ -31,11 +31,12 @@ struct StackPile: View {
   }
 
   private var pile: some View {
-    let photos = stack.pilePhotos
+    let photos = Array(stack.pilePhotos.suffix(3))
     return ZStack {
       ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+        let depth = photos.count - 1 - index
         pilePhoto(photo)
-          .rotationEffect(index < photos.count - 1 ? tilts[index] : .zero)
+          .rotationEffect(depth == 0 ? .zero : Self.tiltsUnderCover[depth - 1])
       }
     }
     .aspectRatio(Self.photoAspectRatio, contentMode: .fit)

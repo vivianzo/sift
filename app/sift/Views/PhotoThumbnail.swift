@@ -5,6 +5,8 @@ struct PhotoThumbnail: View {
   let id: String
   /// The longest side the thumbnail is shown at, in points. Used to request the right size.
   let side: CGFloat
+  /// Called when an image arrives, and once more when loading ends, even without one.
+  var onLoad: (() -> Void)? = nil
 
   @Environment(PhotoLibrary.self) private var library
   @Environment(\.displayScale) private var displayScale
@@ -29,7 +31,9 @@ struct PhotoThumbnail: View {
         let pixels = side * displayScale
         for await image in library.thumbnails(for: id, size: CGSize(width: pixels, height: pixels)) {
           self.image = image
+          onLoad?()
         }
+        onLoad?()
       }
   }
 }
