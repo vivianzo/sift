@@ -4,6 +4,8 @@ import SwiftUI
 /// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
 /// no badge.
 struct StackPile: View {
+  static let photoAspectRatio: CGFloat = 3 / 4
+
   let stack: Stack
 
   /// Tilts for the photos under the cover, bottom first.
@@ -23,7 +25,6 @@ struct StackPile: View {
       .font(.mono)
       .foregroundStyle(.muted)
     }
-    // The tilted photos poke out past the frame. Keep taps inside it.
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(String.counted(stack.photosOldestFirst.count, "similar shot")) from \(stack.timeText)")
@@ -37,7 +38,7 @@ struct StackPile: View {
           .rotationEffect(index < photos.count - 1 ? tilts[index] : .zero)
       }
     }
-    .aspectRatio(3 / 4, contentMode: .fit)
+    .aspectRatio(Self.photoAspectRatio, contentMode: .fit)
   }
 
   private func pilePhoto(_ photo: PhotoMeta) -> some View {

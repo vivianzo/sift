@@ -95,4 +95,16 @@ struct MomentDetailTextTests {
     #expect(try stack(size: 2).pilePhotos.map(\.id) == ["s0", "s1"])
     #expect(try stack(size: 1).pilePhotos.map(\.id) == ["s0"])
   }
+
+  @Test func openedStackShowsTheBestGuessFirst() throws {
+    var stack = try stack(size: 4)
+    #expect(stack.photosBestFirst.map(\.id) == ["s0", "s1", "s2", "s3"])
+    stack.bestGuess = BestGuess(photo: stack.photosOldestFirst[2], reasons: [.sharpest])
+    #expect(stack.photosBestFirst.map(\.id) == ["s2", "s0", "s1", "s3"])
+  }
+
+  @Test func reasonsReadAsOneLine() {
+    let photo = PhotoMeta(id: "a", date: start, location: nil)
+    #expect(BestGuess(photo: photo, reasons: [.clearestFaces, .sharpest]).reasonsText == "clearest faces · sharpest")
+  }
 }

@@ -12,6 +12,12 @@ extension Stack {
     return underneath + [coverPhoto]
   }
 
+  /// The order an opened stack shows its shots in: the best guess, then the rest oldest first.
+  var photosBestFirst: [PhotoMeta] {
+    guard let best = bestGuess?.photo else { return photosOldestFirst }
+    return [best] + photosOldestFirst.filter { $0.id != best.id }
+  }
+
   /// "8:42 PM", when the first shot was taken.
   var timeText: String {
     DisplayCalendar.current.time(of: startDate)

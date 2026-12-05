@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found. Tapping a pile spreads its shots out over the moment.
+/// they're found.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
@@ -9,6 +9,7 @@ struct MomentDetailView: View {
   @Environment(PhotoStacks.self) private var photoStacks
   @State private var openStack: Stack?
   @State private var pileFrames: [Stack.ID: CGRect] = [:]
+  @State private var isOpenPileHidden = false
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -17,7 +18,7 @@ struct MomentDetailView: View {
       VStack(alignment: .leading, spacing: Spacing.xl) {
         ScreenHeader(eyebrow: moment.dateText, title: name, subtitle: moment.timeRangeText)
         Banner(systemImage: "mappin.and.ellipse", title: "Why these are together.", message: moment.whyTogether())
-        progress
+        stackingStatus
         piles
       }
       .padding(.horizontal, Spacing.xl)
@@ -30,12 +31,14 @@ struct MomentDetailView: View {
     }
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
-      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero) { show(nil) }
-        .presentationBackground(.clear)
+      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
+        show(nil)
+      }
+      .presentationBackground(.clear)
     }
   }
 
-  @ViewBuilder private var progress: some View {
+  @ViewBuilder private var stackingStatus: some View {
     if let stacks = photoStacks.finishedStacks(for: moment) {
       Text("\(String.counted(moment.photos.count, "photo")) became \(String.counted(stacks.count, "stack"))")
         .font(.note)
@@ -56,13 +59,14 @@ struct MomentDetailView: View {
             .onGeometryChange(for: CGRect.self) { proxy in
               // Just the photos: they're the top of the pile, 3:4 like the shots.
               let frame = proxy.frame(in: .global)
-              return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.width * 4 / 3)
+              return CGRect(
+                x: frame.minX, y: frame.minY, width: frame.width, height: frame.width / StackPile.photoAspectRatio)
             } action: { frame in
               pileFrames[stack.id] = frame
             }
         }
         .buttonStyle(.plain)
-        .opacity(openStack?.id == stack.id ? 0 : 1)
+        .opacity(openStack?.id == stack.id && isOpenPileHidden ? 0 : 1)
         .accessibilityHint("Shows every shot")
       }
     }
