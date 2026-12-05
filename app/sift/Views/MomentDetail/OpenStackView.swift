@@ -1,0 +1,239 @@
+import SwiftUI
+
+/// An opened stack: its shots scatter out of the pile into a grid over the dimmed moment, and
+/// gather back into the pile when closed.
+struct OpenStackView: View {
+  let stack: Stack
+  /// In screen coordinates.
+  let pileFrame: CGRect
+  @Binding var isPileHidden: Bool
+  let close: () -> Void
+
+  @State private var isOpen = false
+  @State private var hasScattered = false
+  @State private var slotFrames: [PhotoMeta.ID: CGRect] = [:]
+  @State private var loadedPhotos: Set<PhotoMeta.ID> = []
+  /// Seconds into the scatter and the gather. Each runs once, linearly, and every shot reads its
+  /// own position from it.
+  @State private var scatterTime: Double = 0
+  @State private var gatherTime: Double = 0
+
+  private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg, alignment: .top), count: 2)
+  private let thumbnailSide: CGFloat = 240
+
+  var body: some View {
+    ZStack {
+      Color.dimmed
+        .opacity(isOpen ? 1 : 0)
+        .ignoresSafeArea()
+      VStack(spacing: Spacing.lg) {
+        header
+        ScrollView {
+          LazyVGrid(columns: columns, spacing: Spacing.xxl) {
+            // Top of the pile first, so the cover leads.
+            ForEach(Array(stack.pilePhotos.reversed().enumerated()), id: \.element.id) { depth, photo in
+              shot(photo, depth: depth)
+            }
+          }
+          .padding(.horizontal, Spacing.xl)
+          .padding(.bottom, Spacing.xxl)
+        }
+        .scrollDisabled(!isOpen)
+        // Shots fly in from the pile, which can sit outside the scroll area.
+        .scrollClipDisabled(!isOpen)
+      }
+    }
+    // Like closing, the pile only goes once what replaces it is fully drawn.
+    .onChange(of: isReadyToScatter) { scatter() }
+  }
+
+  /// Every shot on screen has its place measured and its image loaded, so the shots cover the
+  /// pile exactly.
+  private var isReadyToScatter: Bool {
+    !slotFrames.isEmpty && slotFrames.keys.allSatisfy(loadedPhotos.contains)
+  }
+
+  private var header: some View {
+    HStack(alignment: .firstTextBaseline) {
+      VStack(alignment: .leading, spacing: Spacing.xxs) {
+        Text(String.counted(stack.photosOldestFirst.count, "shot"))
+          .font(.heading)
+          .foregroundStyle(.paper)
+        Text(stack.timeText)
+          .font(.mono)
+          .foregroundStyle(.paper.opacity(0.7))
+      }
+      Spacer()
+      Button("Close", systemImage: "xmark", action: gather)
+        .labelStyle(.iconOnly)
+        .font(.bodyEmphasis)
+        .foregroundStyle(.ink)
+        .frame(width: 36, height: 36)
+        .background(.paper, in: Circle())
+    }
+    .padding(.horizontal, Spacing.xl)
+    .padding(.vertical, Spacing.sm)
+    .opacity(isOpen ? 1 : 0)
+  }
+
+  private func scatter() {
+    guard isReadyToScatter, !hasScattered else { return }
+    hasScattered = true
+    let duration = Scatter.totalDuration(shotCount: stack.photosOldestFirst.count)
+    isPileHidden = true
+    withAnimation(.smooth) { isOpen = true }
+    withAnimation(.linear(duration: duration)) { scatterTime = duration }
+  }
+
+  private func gather() {
+    let duration = Gather.totalDuration(shotCount: stack.photosOldestFirst.count)
+    withAnimation(.smooth) { isOpen = false }
+    withAnimation(.linear(duration: duration)) {
+      gatherTime = duration
+    } completion: {
+      isPileHidden = false
+      close()
+    }
+  }
+
+  /// A place in the grid, with its photo drawn on the pile until the stack opens.
+  private func shot(_ photo: PhotoMeta, depth: Int) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.sm) {
+      Color.clear
+        .aspectRatio(StackPile.photoAspectRatio, contentMode: .fit)
+        .onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .global)
+        } action: {
+          slotFrames[photo.id] = $0
+        }
+        .overlay {
+          framedPhoto(photo)
+            .overlay(alignment: .topLeading) {
+              if stack.isBestGuess(photo) {
+                BestGuessBadge()
+                  .padding(Spacing.xs)
+                  .opacity(isOpen ? 1 : 0)
+              }
+            }
+            .modifier(
+              FlyFromPile(
+                scatterTime: scatterTime, gatherTime: gatherTime, index: depth,
+                shotCount: stack.photosOldestFirst.count, placement: placementOnPile(photo, depth: depth)))
+        }
+      if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
+        reasons(of: bestGuess)
+      }
+    }
+    // Keeps the pile's order while the shots are on it.
+    .zIndex(Double(-depth))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
+  }
+
+  private func reasons(of bestGuess: BestGuess) -> some View {
+    Text(bestGuess.reasonsText)
+      .font(.mono)
+      .foregroundStyle(.paper)
+      .opacity(isOpen ? 1 : 0)
+  }
+
+  /// Where a shot sits on the pile, relative to its place in the grid. `depth` counts down from
+  /// the cover, and shots below the top three lie flat. Nil, which hides the shot, until its place
+  /// is measured and its image has loaded.
+  private func placementOnPile(_ photo: PhotoMeta, depth: Int) -> PilePlacement? {
+    guard let slot = slotFrames[photo.id], slot.width > 0, isOpen || loadedPhotos.contains(photo.id)
+    else { return nil }
+    let tilts = StackPile.tiltsUnderCover
+    let tilt = depth >= 1 && depth <= tilts.count ? tilts[depth - 1] : .zero
+    return PilePlacement(
+      offset: CGSize(width: pileFrame.midX - slot.midX, height: pileFrame.midY - slot.midY),
+      scale: pileFrame.width / slot.width, tilt: tilt)
+  }
+
+  private func framedPhoto(_ photo: PhotoMeta) -> some View {
+    PhotoThumbnail(id: photo.id, side: thumbnailSide) { loadedPhotos.insert(photo.id) }
+      .clipShape(RoundedRectangle(cornerRadius: Radius.small))
+      .padding(Spacing.xxs)
+      .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
+      .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
+  }
+}
+
+private struct PilePlacement {
+  let offset: CGSize
+  let scale: CGFloat
+  let tilt: Angle
+}
+
+/// Shots leave the pile one after another with a little bounce.
+private enum Scatter {
+  static let spring = Spring(duration: 0.5, bounce: 0.15)
+  static let delayBetweenShots = 0.03
+
+  static func totalDuration(shotCount: Int) -> Double {
+    spring.settlingDuration + delayBetweenShots * Double(shotCount - 1)
+  }
+
+  /// 0 on the pile, 1 in the grid.
+  static func progress(at time: Double, index: Int) -> Double {
+    let ownTime = max(0, time - delayBetweenShots * Double(index))
+    return ownTime >= spring.settlingDuration ? 1 : spring.value(target: 1.0, time: ownTime)
+  }
+}
+
+/// Shots come back last to first and speed up into the pile.
+private enum Gather {
+  static let duration = 0.35
+  static let delayBetweenShots = 0.03
+
+  static func totalDuration(shotCount: Int) -> Double {
+    duration + delayBetweenShots * Double(shotCount - 1)
+  }
+
+  /// 0 in the grid, 1 on the pile.
+  static func progress(at time: Double, index: Int, shotCount: Int) -> Double {
+    let ownTime = max(0, time - delayBetweenShots * Double(shotCount - 1 - index))
+    return UnitCurve.easeIn.value(at: min(1, ownTime / duration))
+  }
+}
+
+/// Draws a shot between the pile and its place in the grid, from how far the scatter and gather
+/// have run.
+private struct FlyFromPile: ViewModifier, Animatable {
+  var scatterTime: Double
+  var gatherTime: Double
+  let index: Int
+  let shotCount: Int
+  let placement: PilePlacement?
+
+  var animatableData: AnimatablePair<Double, Double> {
+    get { AnimatablePair(scatterTime, gatherTime) }
+    set {
+      scatterTime = newValue.first
+      gatherTime = newValue.second
+    }
+  }
+
+  func body(content: Content) -> some View {
+    let spread =
+      Scatter.progress(at: scatterTime, index: index)
+      * (1 - Gather.progress(at: gatherTime, index: index, shotCount: shotCount))
+    let onPile = 1 - spread
+    let placement = placement ?? PilePlacement(offset: .zero, scale: 1, tilt: .zero)
+    return
+      content
+      .scaleEffect(1 + (placement.scale - 1) * onPile)
+      .rotationEffect(.degrees(placement.tilt.degrees * onPile))
+      .offset(x: placement.offset.width * onPile, y: placement.offset.height * onPile)
+      .opacity(self.placement == nil ? 0 : 1)
+  }
+}
+
+#Preview {
+  // Previews have no photo library, so thumbnails show their placeholder.
+  OpenStackView(
+    stack: Stack.previewConcert[0], pileFrame: CGRect(x: 20, y: 400, width: 170, height: 227),
+    isPileHidden: .constant(false), close: {}
+  )
+  .environment(PhotoLibrary())
+}

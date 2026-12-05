@@ -90,9 +90,31 @@ struct MomentDetailTextTests {
     #expect(try stack(size: 1).coverPhoto.id == "s0")
   }
 
-  @Test func pileIsTwoOthersThenTheCoverOnTop() throws {
-    #expect(try stack(size: 5).pilePhotos.map(\.id) == ["s0", "s1", "s2"])
+  @Test func pileHasTheCoverOnTopAndTheOldestJustUnderIt() throws {
+    #expect(try stack(size: 5).pilePhotos.map(\.id) == ["s4", "s3", "s1", "s0", "s2"])
     #expect(try stack(size: 2).pilePhotos.map(\.id) == ["s0", "s1"])
     #expect(try stack(size: 1).pilePhotos.map(\.id) == ["s0"])
+  }
+
+  @Test func bestGuessIsOnTopOfThePile() throws {
+    var stack = try stack(size: 4)
+    stack.bestGuess = BestGuess(photo: stack.photosOldestFirst[3], reasons: [.sharpest])
+    #expect(stack.pilePhotos.map(\.id) == ["s2", "s1", "s0", "s3"])
+  }
+
+  @Test func onlyStacksOfSeveralMarkTheBestGuess() throws {
+    var several = try stack(size: 3)
+    several.bestGuess = BestGuess(photo: several.photosOldestFirst[1], reasons: [.sharpest])
+    #expect(several.isBestGuess(several.photosOldestFirst[1]))
+    #expect(!several.isBestGuess(several.photosOldestFirst[0]))
+
+    var single = try stack(size: 1)
+    single.bestGuess = BestGuess(photo: single.photosOldestFirst[0], reasons: [.onlyShot])
+    #expect(!single.isBestGuess(single.photosOldestFirst[0]))
+  }
+
+  @Test func reasonsReadAsOneLine() {
+    let photo = PhotoMeta(id: "a", date: start, location: nil)
+    #expect(BestGuess(photo: photo, reasons: [.clearestFaces, .sharpest]).reasonsText == "clearest faces · sharpest")
   }
 }

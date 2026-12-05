@@ -17,6 +17,11 @@ nonisolated struct BestGuess: Sendable {
 
   let photo: PhotoMeta
   let reasons: [Reason]
+
+  /// "sharpest · clearest faces"
+  var reasonsText: String {
+    reasons.map(\.rawValue).joined(separator: " · ")
+  }
 }
 
 extension BestGuess {

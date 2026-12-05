@@ -14,6 +14,7 @@ Sift is light mode only (`UIUserInterfaceStyle` is `Light` in `app/Info.plist`),
 | `highlight`      | `#C2607A` | Progress, hearts, selection, eyebrows |
 | `hairline`       | `#E4DBCD` | Hairline borders                      |
 | `muted`          | `#6F6E7C` | Secondary text                        |
+| `dimmed`         | `#77757F` at 90% | Behind an opened stack         |
 | `accentColor`    | `#1E2643` | System tint: buttons, links, tab bar  |
 
 Colors live in `Assets.xcassets`. Xcode generates the Swift names, so use `.foregroundStyle(.ink)` or `Color.canvas`.

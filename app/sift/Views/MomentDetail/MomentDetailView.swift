@@ -7,6 +7,9 @@ struct MomentDetailView: View {
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
+  @State private var openStack: Stack?
+  @State private var pileFrames: [Stack.ID: CGRect] = [:]
+  @State private var isOpenPileHidden = false
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -15,7 +18,7 @@ struct MomentDetailView: View {
       VStack(alignment: .leading, spacing: Spacing.xl) {
         ScreenHeader(eyebrow: moment.dateText, title: name, subtitle: moment.timeRangeText)
         Banner(systemImage: "mappin.and.ellipse", title: "Why these are together.", message: moment.whyTogether())
-        progress
+        stackingStatus
         piles
       }
       .padding(.horizontal, Spacing.xl)
@@ -26,9 +29,16 @@ struct MomentDetailView: View {
     .task(id: moment.id) {
       await photoStacks.sortMomentsIfNeeded([moment])
     }
+    // Presented without the slide-up: the shots animate out of the pile themselves.
+    .fullScreenCover(item: $openStack) { stack in
+      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
+        show(nil)
+      }
+      .presentationBackground(.clear)
+    }
   }
 
-  @ViewBuilder private var progress: some View {
+  @ViewBuilder private var stackingStatus: some View {
     if let stacks = photoStacks.finishedStacks(for: moment) {
       Text("\(String.counted(moment.photos.count, "photo")) became \(String.counted(stacks.count, "stack"))")
         .font(.note)
@@ -42,9 +52,30 @@ struct MomentDetailView: View {
   private var piles: some View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
       ForEach(photoStacks.stacksByMoment[moment.id, default: []]) { stack in
-        StackPile(stack: stack)
+        Button {
+          show(stack)
+        } label: {
+          StackPile(stack: stack)
+            .onGeometryChange(for: CGRect.self) { proxy in
+              // Just the photos: they're the top of the pile, 3:4 like the shots.
+              let frame = proxy.frame(in: .global)
+              return CGRect(
+                x: frame.minX, y: frame.minY, width: frame.width, height: frame.width / StackPile.photoAspectRatio)
+            } action: { frame in
+              pileFrames[stack.id] = frame
+            }
+        }
+        .buttonStyle(.plain)
+        .opacity(openStack?.id == stack.id && isOpenPileHidden ? 0 : 1)
+        .accessibilityHint("Shows every shot")
       }
     }
+  }
+
+  private func show(_ stack: Stack?) {
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction) { openStack = stack }
   }
 }
 

@@ -6,10 +6,15 @@ extension Stack {
     bestGuess?.photo ?? photosOldestFirst[photosOldestFirst.count / 2]
   }
 
-  /// Up to three photos to draw as a pile, bottom first, with the cover on top.
+  /// Every photo as a pile, bottom first: the cover on top, and under it the rest oldest first,
+  /// so the oldest is just under the cover.
   var pilePhotos: [PhotoMeta] {
-    let underneath = photosOldestFirst.filter { $0.id != coverPhoto.id }.prefix(2)
-    return underneath + [coverPhoto]
+    photosOldestFirst.filter { $0.id != coverPhoto.id }.reversed() + [coverPhoto]
+  }
+
+  /// Whether to mark `photo` as the best guess. A stack of one has nothing to choose between.
+  func isBestGuess(_ photo: PhotoMeta) -> Bool {
+    photosOldestFirst.count > 1 && bestGuess?.photo.id == photo.id
   }
 
   /// "8:42 PM", when the first shot was taken.
