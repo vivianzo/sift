@@ -16,7 +16,8 @@ final class ShotMarks {
     marksByPhoto[photo.id] ?? .suggestion(for: photo, in: stack)
   }
 
-  func setMark(_ mark: Mark, of photo: PhotoMeta) {
-    marksByPhoto[photo.id] = mark
+  /// Turns `mark` on for a shot, or back to keep if it's already on.
+  func toggle(_ mark: Mark, of photo: PhotoMeta, in stack: Stack) {
+    marksByPhoto[photo.id] = self.mark(of: photo, in: stack) == mark ? .keep : mark
   }
 }

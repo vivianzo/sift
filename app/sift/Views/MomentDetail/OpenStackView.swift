@@ -101,59 +101,59 @@ struct OpenStackView: View {
   /// A place in the grid, with its photo drawn on the pile until the stack opens.
   private func shot(_ photo: PhotoMeta, depth: Int) -> some View {
     let mark = shotMarks.mark(of: photo, in: stack)
-    return VStack(alignment: .leading, spacing: Spacing.sm) {
-      Color.clear
-        .aspectRatio(StackPile.photoAspectRatio, contentMode: .fit)
-        .onGeometryChange(for: CGRect.self) {
-          $0.frame(in: .global)
-        } action: {
-          slotFrames[photo.id] = $0
-        }
-        .overlay {
-          framedPhoto(photo)
-            // A wash rather than opacity, so the moment behind doesn't show through.
-            .overlay {
-              RoundedRectangle(cornerRadius: Radius.small)
-                .fill(.paper.opacity(isOpen && mark == .delete ? 0.55 : 0))
-            }
-            .overlay(alignment: .topLeading) {
-              if stack.isBestGuess(photo) {
-                BestGuessBadge()
-                  .padding(Spacing.xs)
-                  .opacity(isOpen ? 1 : 0)
-              }
-            }
-            // On the photo rather than under it, so every shot's buttons line up across the row.
-            .overlay(alignment: .bottomLeading) {
-              if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
-                reasons(of: bestGuess)
-                  .padding(Spacing.xs)
-                  .opacity(isOpen ? 1 : 0)
-              }
-            }
-            .overlay(alignment: .topTrailing) {
-              if mark != .keep {
-                markBadge(mark)
-                  .padding(Spacing.xs)
-                  .opacity(isOpen ? 1 : 0)
-              }
-            }
-            .modifier(
-              FlyFromPile(
-                scatterTime: scatterTime, gatherTime: gatherTime, index: depth,
-                shotCount: stack.photosOldestFirst.count, placement: placementOnPile(photo, depth: depth)))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
-        .accessibilityValue(mark.title)
-      MarkPicker(mark: mark) { newMark in
-        withAnimation(.snappy) { shotMarks.setMark(newMark, of: photo) }
+    return Color.clear
+      .aspectRatio(StackPile.photoAspectRatio, contentMode: .fit)
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: {
+        slotFrames[photo.id] = $0
       }
-      .opacity(isOpen ? 1 : 0)
-      .allowsHitTesting(isOpen)
+      .overlay {
+        // Everything is on the photo, so it all flies to and from the pile with it.
+        framedPhoto(photo)
+          // A wash rather than opacity, so the moment behind doesn't show through.
+          .overlay {
+            RoundedRectangle(cornerRadius: Radius.small)
+              .fill(.paper.opacity(isOpen && mark == .delete ? 0.55 : 0))
+          }
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
+          .accessibilityValue(mark.title)
+          .overlay(alignment: .topLeading) {
+            if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
+              VStack(alignment: .leading, spacing: Spacing.xxs) {
+                BestGuessBadge()
+                reasons(of: bestGuess)
+              }
+              .padding(Spacing.xs)
+              .opacity(isOpen ? 1 : 0)
+              // Read as part of the photo's label.
+              .accessibilityHidden(true)
+            }
+          }
+          .overlay(alignment: .bottom) {
+            HStack {
+              markButton(.like, of: photo, current: mark)
+              Spacer()
+              markButton(.delete, of: photo, current: mark)
+            }
+            .padding(Spacing.xxs)
+            .opacity(isOpen ? 1 : 0)
+            .allowsHitTesting(isOpen)
+          }
+          .modifier(
+            FlyFromPile(
+              scatterTime: scatterTime, gatherTime: gatherTime, index: depth,
+              shotCount: stack.photosOldestFirst.count, placement: placementOnPile(photo, depth: depth)))
+      }
+      // Keeps the pile's order while the shots are on it.
+      .zIndex(Double(-depth))
+  }
+
+  private func markButton(_ mark: Mark, of photo: PhotoMeta, current: Mark) -> some View {
+    MarkButton(mark: mark, isOn: current == mark) {
+      withAnimation(.snappy) { shotMarks.toggle(mark, of: photo, in: stack) }
     }
-    // Keeps the pile's order while the shots are on it.
-    .zIndex(Double(-depth))
   }
 
   private func reasons(of bestGuess: BestGuess) -> some View {
@@ -163,15 +163,6 @@ struct OpenStackView: View {
       .padding(.horizontal, Spacing.xs)
       .padding(.vertical, Spacing.xxs)
       .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
-  }
-
-  /// A heart on a like, a trash can on a delete.
-  private func markBadge(_ mark: Mark) -> some View {
-    Image(systemName: mark.systemImage)
-      .font(.label)
-      .foregroundStyle(mark == .like ? .paper : .ink)
-      .frame(width: 28, height: 28)
-      .background(mark == .like ? Color.highlight : Color.paper, in: Circle())
   }
 
   /// Where a shot sits on the pile, relative to its place in the grid. `depth` counts down from

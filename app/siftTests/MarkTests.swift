@@ -35,9 +35,19 @@ struct MarkTests {
   @Test func chosenMarkReplacesTheSuggestion() throws {
     let stack = try stack(3, bestGuess: 1)
     let marks = ShotMarks()
-    marks.setMark(.delete, of: stack.photosOldestFirst[1])
-    marks.setMark(.like, of: stack.photosOldestFirst[2])
+    marks.toggle(.delete, of: stack.photosOldestFirst[1], in: stack)
+    marks.toggle(.like, of: stack.photosOldestFirst[2], in: stack)
     #expect(stack.photosOldestFirst.map { marks.mark(of: $0, in: stack) } == [.keep, .delete, .like])
+  }
+
+  @Test func togglingAMarkThatsOnGoesBackToKeep() throws {
+    let stack = try stack(3, bestGuess: 1)
+    let marks = ShotMarks()
+    // The best guess starts liked, so its heart turns the like off.
+    marks.toggle(.like, of: stack.photosOldestFirst[1], in: stack)
+    marks.toggle(.delete, of: stack.photosOldestFirst[2], in: stack)
+    marks.toggle(.delete, of: stack.photosOldestFirst[2], in: stack)
+    #expect(stack.photosOldestFirst.map { marks.mark(of: $0, in: stack) } == [.keep, .keep, .keep])
   }
 
   @Test func untouchedShotsFollowALaterBestGuess() throws {
