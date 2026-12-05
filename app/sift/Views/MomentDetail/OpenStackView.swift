@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// An opened stack: its shots scatter out of the pile into a grid over the dimmed moment, and
-/// gather back into the pile when closed.
+/// gather back into the pile when closed. Each shot can be marked like, keep, or delete.
 struct OpenStackView: View {
   let stack: Stack
   /// In screen coordinates.
   let pileFrame: CGRect
   @Binding var isPileHidden: Bool
   let close: () -> Void
+
+  @Environment(ShotMarks.self) private var shotMarks
 
   @State private var isOpen = false
   @State private var hasScattered = false
@@ -98,7 +100,8 @@ struct OpenStackView: View {
 
   /// A place in the grid, with its photo drawn on the pile until the stack opens.
   private func shot(_ photo: PhotoMeta, depth: Int) -> some View {
-    VStack(alignment: .leading, spacing: Spacing.sm) {
+    let mark = shotMarks.mark(of: photo, in: stack)
+    return VStack(alignment: .leading, spacing: Spacing.sm) {
       Color.clear
         .aspectRatio(StackPile.photoAspectRatio, contentMode: .fit)
         .onGeometryChange(for: CGRect.self) {
@@ -108,9 +111,21 @@ struct OpenStackView: View {
         }
         .overlay {
           framedPhoto(photo)
+            // A wash rather than opacity, so the moment behind doesn't show through.
+            .overlay {
+              RoundedRectangle(cornerRadius: Radius.small)
+                .fill(.paper.opacity(isOpen && mark == .delete ? 0.55 : 0))
+            }
             .overlay(alignment: .topLeading) {
               if stack.isBestGuess(photo) {
                 BestGuessBadge()
+                  .padding(Spacing.xs)
+                  .opacity(isOpen ? 1 : 0)
+              }
+            }
+            .overlay(alignment: .topTrailing) {
+              if mark != .keep {
+                markBadge(mark)
                   .padding(Spacing.xs)
                   .opacity(isOpen ? 1 : 0)
               }
@@ -120,14 +135,20 @@ struct OpenStackView: View {
                 scatterTime: scatterTime, gatherTime: gatherTime, index: depth,
                 shotCount: stack.photosOldestFirst.count, placement: placementOnPile(photo, depth: depth)))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
+        .accessibilityValue(mark.title)
       if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
         reasons(of: bestGuess)
       }
+      MarkPicker(mark: mark) { newMark in
+        withAnimation(.snappy) { shotMarks.setMark(newMark, of: photo) }
+      }
+      .opacity(isOpen ? 1 : 0)
+      .allowsHitTesting(isOpen)
     }
     // Keeps the pile's order while the shots are on it.
     .zIndex(Double(-depth))
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
   }
 
   private func reasons(of bestGuess: BestGuess) -> some View {
@@ -135,6 +156,17 @@ struct OpenStackView: View {
       .font(.mono)
       .foregroundStyle(.paper)
       .opacity(isOpen ? 1 : 0)
+      // Read as part of the photo's label.
+      .accessibilityHidden(true)
+  }
+
+  /// A heart on a like, a trash can on a delete.
+  private func markBadge(_ mark: Mark) -> some View {
+    Image(systemName: mark.systemImage)
+      .font(.label)
+      .foregroundStyle(mark == .like ? .paper : .ink)
+      .frame(width: 28, height: 28)
+      .background(mark == .like ? Color.highlight : Color.paper, in: Circle())
   }
 
   /// Where a shot sits on the pile, relative to its place in the grid. `depth` counts down from
@@ -236,4 +268,5 @@ private struct FlyFromPile: ViewModifier, Animatable {
     isPileHidden: .constant(false), close: {}
   )
   .environment(PhotoLibrary())
+  .environment(ShotMarks())
 }
