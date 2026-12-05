@@ -123,6 +123,14 @@ struct OpenStackView: View {
                   .opacity(isOpen ? 1 : 0)
               }
             }
+            // On the photo rather than under it, so every shot's buttons line up across the row.
+            .overlay(alignment: .bottomLeading) {
+              if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
+                reasons(of: bestGuess)
+                  .padding(Spacing.xs)
+                  .opacity(isOpen ? 1 : 0)
+              }
+            }
             .overlay(alignment: .topTrailing) {
               if mark != .keep {
                 markBadge(mark)
@@ -138,9 +146,6 @@ struct OpenStackView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
         .accessibilityValue(mark.title)
-      if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
-        reasons(of: bestGuess)
-      }
       MarkPicker(mark: mark) { newMark in
         withAnimation(.snappy) { shotMarks.setMark(newMark, of: photo) }
       }
@@ -154,10 +159,10 @@ struct OpenStackView: View {
   private func reasons(of bestGuess: BestGuess) -> some View {
     Text(bestGuess.reasonsText)
       .font(.mono)
-      .foregroundStyle(.paper)
-      .opacity(isOpen ? 1 : 0)
-      // Read as part of the photo's label.
-      .accessibilityHidden(true)
+      .foregroundStyle(.ink)
+      .padding(.horizontal, Spacing.xs)
+      .padding(.vertical, Spacing.xxs)
+      .background(.paper, in: RoundedRectangle(cornerRadius: Radius.small))
   }
 
   /// A heart on a like, a trash can on a delete.
