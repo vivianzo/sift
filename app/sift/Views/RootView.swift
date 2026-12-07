@@ -74,5 +74,5 @@ struct RootView: View {
     .environment(PhotoLibrary())
     .environment(MomentNames())
     .environment(PhotoStacks(library: PhotoLibrary()))
-    .environment(ShotMarks())
+    .environment(Picks())
 }

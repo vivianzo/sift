@@ -1,55 +1,70 @@
 import SwiftUI
 
-/// A round button on a shot that turns one mark on and off: a heart for like, a trash can for
-/// delete. With neither on, the shot is kept.
+/// A round button on a shot that turns like or delete on and off. With neither on, the shot is
+/// kept.
 struct MarkButton: View {
-  let mark: Mark
+  enum Kind {
+    case like
+    case delete
+
+    var mark: Mark {
+      switch self {
+      case .like: .like
+      case .delete: .delete
+      }
+    }
+
+    /// Not shown: VoiceOver reads it for the icon.
+    var title: String {
+      switch self {
+      case .like: "Like"
+      case .delete: "Delete"
+      }
+    }
+
+    var systemImage: String {
+      switch self {
+      case .like: "heart.fill"
+      case .delete: "trash.fill"
+      }
+    }
+
+    var onColor: Color {
+      switch self {
+      case .like: .highlight
+      case .delete: .ink
+      }
+    }
+  }
+
+  let kind: Kind
   let isOn: Bool
   let toggle: () -> Void
 
+  private let circleSide: CGFloat = 32
+  /// Apple's minimum tap target.
+  private let tapTargetSide: CGFloat = 44
+
   var body: some View {
-    Button(mark.title, systemImage: mark.systemImage, action: toggle)
+    Button(kind.title, systemImage: kind.systemImage, action: toggle)
       .labelStyle(.iconOnly)
       .font(.label)
       .foregroundStyle(isOn ? .paper : .muted)
-      .frame(width: 32, height: 32)
-      .background(isOn ? mark.onColor : .paper, in: Circle())
-      // A full-size tap target around the smaller circle.
-      .frame(width: 44, height: 44)
+      .frame(width: circleSide, height: circleSide)
+      .background(isOn ? kind.onColor : .paper, in: Circle())
+      .frame(width: tapTargetSide, height: tapTargetSide)
       .contentShape(Circle())
       .buttonStyle(.plain)
       .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }
 
-extension Mark {
-  var title: String {
-    switch self {
-    case .like: "Like"
-    case .keep: "Keep"
-    case .delete: "Delete"
-    }
-  }
-
-  var systemImage: String {
-    switch self {
-    case .like: "heart.fill"
-    case .keep: "checkmark"
-    case .delete: "trash.fill"
-    }
-  }
-
-  fileprivate var onColor: Color {
-    self == .like ? .highlight : .ink
-  }
-}
-
 #Preview {
   HStack {
-    MarkButton(mark: .like, isOn: true) {}
-    MarkButton(mark: .like, isOn: false) {}
-    MarkButton(mark: .delete, isOn: true) {}
-    MarkButton(mark: .delete, isOn: false) {}
+    MarkButton(kind: .like, isOn: true) {}
+    MarkButton(kind: .like, isOn: false) {}
+    MarkButton(kind: .delete, isOn: true) {}
+    MarkButton(kind: .delete, isOn: false) {}
   }
   .padding(Spacing.xl)
   .background(.dimmed)

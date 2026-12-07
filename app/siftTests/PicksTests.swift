@@ -3,7 +3,7 @@ import Testing
 
 @testable import sift
 
-struct MarkTests {
+struct PicksTests {
   private let start = Date(timeIntervalSince1970: 1_793_581_200)
 
   private func stack(_ count: Int, bestGuess: Int?) throws -> Stack {
@@ -13,6 +13,11 @@ struct MarkTests {
     var stack = try #require(Stack(photos: photos))
     stack.bestGuess = bestGuess.map { BestGuess(photo: photos[$0], reasons: [.sharpest]) }
     return stack
+  }
+
+  /// A new suite for each test, since tests run in parallel.
+  private func emptyDefaults() throws -> UserDefaults {
+    try #require(UserDefaults(suiteName: "PicksTests-\(UUID().uuidString)"))
   }
 
   @Test func bestGuessStartsAsLikeAndTheRestAsKeep() throws {
@@ -34,27 +39,28 @@ struct MarkTests {
 
   @Test func chosenMarkReplacesTheSuggestion() throws {
     let stack = try stack(3, bestGuess: 1)
-    let marks = ShotMarks()
-    marks.toggle(.delete, of: stack.photosOldestFirst[1], in: stack)
-    marks.toggle(.like, of: stack.photosOldestFirst[2], in: stack)
-    #expect(stack.photosOldestFirst.map { marks.mark(of: $0, in: stack) } == [.keep, .delete, .like])
-  }
-
-  @Test func togglingAMarkThatsOnGoesBackToKeep() throws {
-    let stack = try stack(3, bestGuess: 1)
-    let marks = ShotMarks()
-    // The best guess starts liked, so its heart turns the like off.
-    marks.toggle(.like, of: stack.photosOldestFirst[1], in: stack)
-    marks.toggle(.delete, of: stack.photosOldestFirst[2], in: stack)
-    marks.toggle(.delete, of: stack.photosOldestFirst[2], in: stack)
-    #expect(stack.photosOldestFirst.map { marks.mark(of: $0, in: stack) } == [.keep, .keep, .keep])
+    let picks = Picks(defaults: try emptyDefaults())
+    picks.setMark(.delete, of: stack.photosOldestFirst[1])
+    picks.setMark(.like, of: stack.photosOldestFirst[2])
+    #expect(stack.photosOldestFirst.map { picks.mark(of: $0, in: stack) } == [.keep, .delete, .like])
   }
 
   @Test func untouchedShotsFollowALaterBestGuess() throws {
     var stack = try stack(3, bestGuess: nil)
-    let marks = ShotMarks()
-    #expect(marks.mark(of: stack.photosOldestFirst[2], in: stack) == .keep)
+    let picks = Picks(defaults: try emptyDefaults())
+    #expect(picks.mark(of: stack.photosOldestFirst[2], in: stack) == .keep)
     stack.bestGuess = BestGuess(photo: stack.photosOldestFirst[2], reasons: [.sharpest])
-    #expect(marks.mark(of: stack.photosOldestFirst[2], in: stack) == .like)
+    #expect(picks.mark(of: stack.photosOldestFirst[2], in: stack) == .like)
+  }
+
+  @Test func picksSurviveRelaunching() throws {
+    let stack = try stack(3, bestGuess: 1)
+    let defaults = try emptyDefaults()
+    let picks = Picks(defaults: defaults)
+    picks.setMark(.keep, of: stack.photosOldestFirst[1])
+    picks.setMark(.delete, of: stack.photosOldestFirst[2])
+
+    let relaunched = Picks(defaults: defaults)
+    #expect(stack.photosOldestFirst.map { relaunched.mark(of: $0, in: stack) } == [.keep, .keep, .delete])
   }
 }

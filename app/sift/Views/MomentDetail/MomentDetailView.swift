@@ -85,7 +85,7 @@ struct MomentDetailView: View {
   }
   .environment(PhotoLibrary())
   .environment(PhotoStacks(library: PhotoLibrary(), stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert]))
-  .environment(ShotMarks())
+  .environment(Picks())
 }
 
 #Preview("Finding stacks") {
@@ -96,5 +96,5 @@ struct MomentDetailView: View {
   }
   .environment(library)
   .environment(PhotoStacks(library: library))
-  .environment(ShotMarks())
+  .environment(Picks())
 }

@@ -6,7 +6,7 @@ struct SiftApp: App {
   @State private var photoLibrary: PhotoLibrary
   @State private var momentNames = MomentNames()
   @State private var photoStacks: PhotoStacks
-  @State private var shotMarks = ShotMarks()
+  @State private var picks = Picks()
 
   init() {
     let library = PhotoLibrary()
@@ -21,7 +21,7 @@ struct SiftApp: App {
         .environment(photoLibrary)
         .environment(momentNames)
         .environment(photoStacks)
-        .environment(shotMarks)
+        .environment(picks)
     }
   }
 }

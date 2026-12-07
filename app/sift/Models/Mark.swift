@@ -1,7 +1,7 @@
 import Foundation
 
 /// What happens to a shot once its moment is finished.
-nonisolated enum Mark: CaseIterable, Sendable {
+nonisolated enum Mark: String, Codable, Sendable {
   /// Saved to the moment's album.
   case like
   /// Stays in the library as it is.

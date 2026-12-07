@@ -9,7 +9,7 @@ struct OpenStackView: View {
   @Binding var isPileHidden: Bool
   let close: () -> Void
 
-  @Environment(ShotMarks.self) private var shotMarks
+  @Environment(Picks.self) private var picks
 
   @State private var isOpen = false
   @State private var hasScattered = false
@@ -26,43 +26,48 @@ struct OpenStackView: View {
 
   var body: some View {
     ZStack {
+      // Tapping the gray around the shots closes the stack, like the X. It's on the layers behind
+      // the shots, since a tap gesture above them would also fire for their buttons.
       Color.dimmed
         .opacity(isOpen ? 1 : 0)
         .ignoresSafeArea()
-        // Tapping the gray around the shots closes the stack, like the X.
         .onTapGesture(perform: gather)
       VStack(spacing: Spacing.lg) {
         header
-        ScrollView {
-          LazyVGrid(columns: columns, spacing: Spacing.xxl) {
-            // Top of the pile first, so the cover leads.
-            ForEach(Array(stack.pilePhotos.reversed().enumerated()), id: \.element.id) { depth, photo in
-              shot(photo, depth: depth)
-            }
-          }
-          .padding(.horizontal, Spacing.xl)
-          .padding(.bottom, Spacing.xxl)
-          // The scroll view keeps taps on its empty space from reaching the gray, so the gaps
-          // between shots and the space under a short stack close it here instead.
-          .frame(minHeight: scrollHeight, alignment: .top)
-          .background {
-            Color.clear
-              .contentShape(Rectangle())
-              .onTapGesture(perform: gather)
-          }
-        }
-        .onGeometryChange(for: CGFloat.self) {
-          $0.size.height
-        } action: {
-          scrollHeight = $0
-        }
-        .scrollDisabled(!isOpen)
-        // Shots fly in from the pile, which can sit outside the scroll area.
-        .scrollClipDisabled(!isOpen)
+        shotGrid
       }
     }
     // Like closing, the pile only goes once what replaces it is fully drawn.
     .onChange(of: isReadyToScatter) { scatter() }
+  }
+
+  private var shotGrid: some View {
+    ScrollView {
+      LazyVGrid(columns: columns, spacing: Spacing.xxl) {
+        // Top of the pile first, so the cover leads.
+        ForEach(Array(stack.pilePhotos.reversed().enumerated()), id: \.element.id) { depth, photo in
+          shot(photo, depth: depth)
+        }
+      }
+      .padding(.horizontal, Spacing.xl)
+      .padding(.bottom, Spacing.xxl)
+      // The scroll view keeps taps on its empty space from the gray, so the space between and
+      // under the shots closes it here.
+      .frame(minHeight: scrollHeight, alignment: .top)
+      .background {
+        Color.clear
+          .contentShape(Rectangle())
+          .onTapGesture(perform: gather)
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      scrollHeight = $0
+    }
+    .scrollDisabled(!isOpen)
+    // Shots fly in from the pile, which can sit outside the scroll area.
+    .scrollClipDisabled(!isOpen)
   }
 
   /// Every shot on screen has its place measured and its image loaded, so the shots cover the
@@ -104,7 +109,6 @@ struct OpenStackView: View {
   }
 
   private func gather() {
-    // A second tap while closing would restart the gather.
     guard isOpen else { return }
     let duration = Gather.totalDuration(shotCount: stack.photosOldestFirst.count)
     withAnimation(.smooth) { isOpen = false }
@@ -118,7 +122,7 @@ struct OpenStackView: View {
 
   /// A place in the grid, with its photo drawn on the pile until the stack opens.
   private func shot(_ photo: PhotoMeta, depth: Int) -> some View {
-    let mark = shotMarks.mark(of: photo, in: stack)
+    let mark = picks.mark(of: photo, in: stack)
     return Color.clear
       .aspectRatio(StackPile.photoAspectRatio, contentMode: .fit)
       .onGeometryChange(for: CGRect.self) {
@@ -136,19 +140,8 @@ struct OpenStackView: View {
           }
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
-          .accessibilityValue(mark.title)
-          .overlay(alignment: .topLeading) {
-            if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
-              VStack(alignment: .leading, spacing: Spacing.xxs) {
-                BestGuessBadge()
-                reasons(of: bestGuess)
-              }
-              .padding(Spacing.xs)
-              .opacity(isOpen ? 1 : 0)
-              // Read as part of the photo's label.
-              .accessibilityHidden(true)
-            }
-          }
+          .accessibilityValue(accessibilityValue(of: mark))
+          .overlay(alignment: .topLeading) { bestGuessLabel(for: photo) }
           .overlay(alignment: .bottom) {
             HStack {
               markButton(.like, of: photo, current: mark)
@@ -168,9 +161,32 @@ struct OpenStackView: View {
       .zIndex(Double(-depth))
   }
 
-  private func markButton(_ mark: Mark, of photo: PhotoMeta, current: Mark) -> some View {
-    MarkButton(mark: mark, isOn: current == mark) {
-      withAnimation(.snappy) { shotMarks.toggle(mark, of: photo, in: stack) }
+  /// The best guess badge, with its reasons under it.
+  @ViewBuilder private func bestGuessLabel(for photo: PhotoMeta) -> some View {
+    if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
+      VStack(alignment: .leading, spacing: Spacing.xxs) {
+        BestGuessBadge()
+        reasons(of: bestGuess)
+      }
+      .padding(Spacing.xs)
+      .opacity(isOpen ? 1 : 0)
+      // Read as part of the photo's label.
+      .accessibilityHidden(true)
+    }
+  }
+
+  private func markButton(_ kind: MarkButton.Kind, of photo: PhotoMeta, current: Mark) -> some View {
+    let isOn = current == kind.mark
+    return MarkButton(kind: kind, isOn: isOn) {
+      withAnimation(.snappy) { picks.setMark(isOn ? .keep : kind.mark, of: photo) }
+    }
+  }
+
+  private func accessibilityValue(of mark: Mark) -> String {
+    switch mark {
+    case .like: "Liked"
+    case .keep: ""
+    case .delete: "Marked delete"
     }
   }
 
@@ -282,5 +298,5 @@ private struct FlyFromPile: ViewModifier, Animatable {
     isPileHidden: .constant(false), close: {}
   )
   .environment(PhotoLibrary())
-  .environment(ShotMarks())
+  .environment(Picks())
 }
