@@ -19,6 +19,7 @@ struct OpenStackView: View {
   /// own position from it.
   @State private var scatterTime: Double = 0
   @State private var gatherTime: Double = 0
+  @State private var scrollHeight: CGFloat = 0
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg, alignment: .top), count: 2)
   private let thumbnailSide: CGFloat = 240
@@ -28,6 +29,8 @@ struct OpenStackView: View {
       Color.dimmed
         .opacity(isOpen ? 1 : 0)
         .ignoresSafeArea()
+        // Tapping the gray around the shots closes the stack, like the X.
+        .onTapGesture(perform: gather)
       VStack(spacing: Spacing.lg) {
         header
         ScrollView {
@@ -39,6 +42,19 @@ struct OpenStackView: View {
           }
           .padding(.horizontal, Spacing.xl)
           .padding(.bottom, Spacing.xxl)
+          // The scroll view keeps taps on its empty space from reaching the gray, so the gaps
+          // between shots and the space under a short stack close it here instead.
+          .frame(minHeight: scrollHeight, alignment: .top)
+          .background {
+            Color.clear
+              .contentShape(Rectangle())
+              .onTapGesture(perform: gather)
+          }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          scrollHeight = $0
         }
         .scrollDisabled(!isOpen)
         // Shots fly in from the pile, which can sit outside the scroll area.
@@ -88,6 +104,8 @@ struct OpenStackView: View {
   }
 
   private func gather() {
+    // A second tap while closing would restart the gather.
+    guard isOpen else { return }
     let duration = Gather.totalDuration(shotCount: stack.photosOldestFirst.count)
     withAnimation(.smooth) { isOpen = false }
     withAnimation(.linear(duration: duration)) {
