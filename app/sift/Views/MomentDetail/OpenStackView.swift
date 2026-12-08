@@ -298,5 +298,5 @@ private struct FlyFromPile: ViewModifier, Animatable {
     isPileHidden: .constant(false), close: {}
   )
   .environment(PhotoLibrary())
-  .environment(Picks())
+  .environment(Picks(context: .preview))
 }

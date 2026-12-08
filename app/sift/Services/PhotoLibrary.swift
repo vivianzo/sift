@@ -34,6 +34,13 @@ final class PhotoLibrary {
     moments = Moment.group(photos)
   }
 
+  /// Which of `ids` are still in the library, at any date. With limited access, photos outside
+  /// the selection are missing too, so only use this with full access.
+  func existingPhotoIDs(among ids: [String]) -> Set<String> {
+    let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+    return Set(result.objects(at: IndexSet(integersIn: 0..<result.count)).map(\.localIdentifier))
+  }
+
   /// A small, sharp copy of a photo for Vision, kept in memory only. Nil if the photo is gone or
   /// only in iCloud: Sift doesn't download photos.
   func analysisImage(for id: String) async -> CGImage? {

@@ -1,0 +1,20 @@
+import SwiftData
+
+typealias SavedPick = SiftSchemaV1.SavedPick
+
+extension SiftSchemaV1 {
+  /// The mark the user chose for one photo. Shots they haven't touched have no saved pick.
+  @Model
+  final class SavedPick {
+    /// `PHAsset.localIdentifier`.
+    @Attribute(.unique) var photoID: String
+    /// `Mark.rawValue`. SwiftData can't filter on enum attributes, and finding every delete
+    /// needs to.
+    var markRawValue: String
+
+    init(photoID: String, mark: Mark) {
+      self.photoID = photoID
+      self.markRawValue = mark.rawValue
+    }
+  }
+}

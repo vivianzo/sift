@@ -61,6 +61,6 @@ struct MomentsView: View {
   }
   .environment(PhotoLibrary())
   .environment(MomentNames())
-  .environment(PhotoStacks(library: PhotoLibrary()))
-  .environment(Picks())
+  .environment(PhotoStacks(library: PhotoLibrary(), context: .preview))
+  .environment(Picks(context: .preview))
 }

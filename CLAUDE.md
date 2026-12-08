@@ -19,7 +19,8 @@ app/
     Resources/     bundled files (Fonts/)
     PreviewSupport/ sample data and builders for Xcode previews
     Models/        plain data types (PhotoMeta), no PhotoKit or SwiftUI; mark them `nonisolated` so tests and background work can use them
-    Services/      @Observable models for system work: PhotoLibraryAccess (permission), PhotoLibrary (photos, moments, thumbnails), MomentNames (place names), PhotoStacks (near-duplicate stacks with Vision), Picks (whether each shot is liked, kept, or marked delete, saved on the device)
+    Services/      @Observable models for system work: PhotoLibraryAccess (permission), PhotoLibrary (photos, moments, thumbnails), MomentNames (place names), PhotoStacks (near-duplicate stacks with Vision), Picks (whether each shot is liked, kept, or marked delete)
+    Storage/       SwiftData models (SavedMoment, SavedPick) in a versioned schema (SiftSchemaV1); services save through the app's ModelContext
     Assets.xcassets
   siftTests/       unit tests (Swift Testing)
   siftUITests/     UI tests, e.g. the photo permission flow (not run in CI)
@@ -68,6 +69,7 @@ Pick "Sift Dev iPhone" as the run destination, or pass `-destination 'platform=i
 
 - Everything runs on device. The one network call is Apple's reverse geocoder for moment place names (`MomentNames`): it sends a moment's coordinates, never photos, and caches the result. No other network calls, no accounts, no analytics.
 - Never copy or re-save photos. Store only `PHAsset.localIdentifier` plus our own metadata.
+- Saved models live in `Storage/`, inside the current `SiftSchemaV<n>`. Changing one adds a new schema version and a migration stage in `SiftMigrationPlan`, in the same PR as the change.
 - Never delete photos. Photos the user passes on go to the Archive album.
 - Grouping and scoring logic lives in pure functions over `Models/` types so it can be unit tested without PhotoKit.
 
