@@ -27,9 +27,26 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # Right after a runner image update, xcodebuild can start before the simulators are
+      # listed, and fails with "Unable to find a device". Wait until it sees an iPhone 17.
+      - name: Wait for the iPhone 17 simulator
+        working-directory: app
+        run: |
+          for attempt in $(seq 1 30); do
+            xcrun simctl list devices available > /dev/null
+            if xcodebuild -project sift.xcodeproj -scheme sift -showdestinations | grep -q 'platform:iOS Simulator.*name:iPhone 17 }'; then
+              exit 0
+            fi
+            echo "No iPhone 17 simulator yet (attempt $attempt of 30)"
+            sleep 10
+          done
+          xcrun simctl list devices available
+          exit 1
+
+      # No OS version, so it uses whichever iPhone 17 this Xcode supports.
       - name: Build and test
         working-directory: app
-        run: xcodebuild -project sift.xcodeproj -scheme sift -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' test -only-testing:siftTests CODE_SIGNING_ALLOWED=NO
+        run: xcodebuild -project sift.xcodeproj -scheme sift -destination 'platform=iOS Simulator,name=iPhone 17' test -only-testing:siftTests CODE_SIGNING_ALLOWED=NO
   lint:
     name: Lint
     runs-on: macos-26
