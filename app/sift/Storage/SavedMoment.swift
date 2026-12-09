@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 
 typealias SavedMoment = SiftSchemaV1.SavedMoment
@@ -7,10 +8,8 @@ extension SiftSchemaV1 {
   /// instead of being found again.
   @Model
   final class SavedMoment {
-    /// `Moment.id`.
     @Attribute(.unique) var id: String
     var photoIDs: [String]
-    /// Oldest first.
     var stacks: [SavedStack]
 
     init(moment: Moment, stacks: [Stack]) {
@@ -24,13 +23,7 @@ extension SiftSchemaV1 {
     func stacks(for moment: Moment) -> [Stack]? {
       guard photoIDs.count == moment.photos.count, Set(photoIDs) == Set(moment.photos.map(\.id)) else { return nil }
       let photosByID = Dictionary(uniqueKeysWithValues: moment.photos.map { ($0.id, $0) })
-      return stacks.compactMap { saved in
-        var stack = Stack(photos: saved.photoIDs.compactMap { photosByID[$0] })
-        stack?.bestGuess = saved.bestGuessID.flatMap { photosByID[$0] }.map {
-          BestGuess(photo: $0, reasons: saved.bestGuessReasons)
-        }
-        return stack
-      }
+      return stacks.compactMap { $0.stack(from: photosByID) }
     }
   }
 
@@ -45,5 +38,36 @@ extension SiftSchemaV1 {
       self.bestGuessID = stack.bestGuess?.photo.id
       self.bestGuessReasons = stack.bestGuess?.reasons ?? []
     }
+
+    func stack(from photosByID: [PhotoMeta.ID: PhotoMeta]) -> Stack? {
+      var stack = Stack(photos: photoIDs.compactMap { photosByID[$0] })
+      stack?.bestGuess = bestGuessID.flatMap { photosByID[$0] }.map {
+        BestGuess(photo: $0, reasons: bestGuessReasons)
+      }
+      return stack
+    }
+  }
+}
+
+extension ModelContext {
+  func savedMoment(id: Moment.ID) -> SavedMoment? {
+    try? fetch(FetchDescriptor<SavedMoment>(predicate: #Predicate { $0.id == id })).first
+  }
+
+  /// Replaces what's saved for the moment.
+  func saveStacks(_ stacks: [Stack], of moment: Moment) {
+    if let saved = savedMoment(id: moment.id) {
+      saved.photoIDs = moment.photos.map(\.id)
+      saved.stacks = stacks.map(SiftSchemaV1.SavedStack.init)
+    } else {
+      insert(SavedMoment(moment: moment, stacks: stacks))
+    }
+    try? save()
+  }
+
+  func deleteSavedMoments(otherThan moments: [Moment]) {
+    let ids = moments.map(\.id)
+    try? delete(model: SavedMoment.self, where: #Predicate { !ids.contains($0.id) })
+    try? save()
   }
 }

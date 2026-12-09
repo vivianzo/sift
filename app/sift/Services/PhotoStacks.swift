@@ -42,31 +42,20 @@ final class PhotoStacks {
     for moment in unsaved where needsSorting(moment) {
       guard !Task.isCancelled else { return }
       await sortPhotosIntoStacks(of: moment)
-      saveStacks(of: moment)
+      context.saveStacks(stacksByMoment[moment.id, default: []], of: moment)
     }
   }
 
   /// Deletes saved stacks of moments that are gone, such as ones older than the photos Sift loads.
   func forgetMoments(otherThan moments: [Moment]) {
-    let ids = moments.map(\.id)
-    try? context.delete(model: SavedMoment.self, where: #Predicate { !ids.contains($0.id) })
-    try? context.save()
+    context.deleteSavedMoments(otherThan: moments)
   }
 
   /// False if nothing is saved for the moment, or its photos changed since.
   private func restoreSavedStacks(of moment: Moment) -> Bool {
-    let id = moment.id
-    let descriptor = FetchDescriptor<SavedMoment>(predicate: #Predicate { $0.id == id })
-    guard let stacks = (try? context.fetch(descriptor))?.first?.stacks(for: moment) else { return false }
+    guard let stacks = context.savedMoment(id: moment.id)?.stacks(for: moment) else { return false }
     stacksByMoment[moment.id] = stacks
     return true
-  }
-
-  private func saveStacks(of moment: Moment) {
-    let id = moment.id
-    try? context.delete(model: SavedMoment.self, where: #Predicate { $0.id == id })
-    context.insert(SavedMoment(moment: moment, stacks: stacksByMoment[moment.id, default: []]))
-    try? context.save()
   }
 
   /// False while the moment is being sorted, or once it's sorted and its photos haven't changed.

@@ -16,13 +16,8 @@ struct PicksTests {
     return stack
   }
 
-  /// A new suite for each test, since tests run in parallel.
-  private func emptyDefaults() throws -> UserDefaults {
-    try #require(UserDefaults(suiteName: "PicksTests-\(UUID().uuidString)"))
-  }
-
   private func newPicks() throws -> Picks {
-    Picks(context: ModelContext(try ModelContainer.sift(inMemory: true)), defaults: try emptyDefaults())
+    Picks(context: ModelContext(try ModelContainer.sift(inMemory: true)))
   }
 
   /// Sift's store in a file, so a second container can read what the first saved.
@@ -68,36 +63,22 @@ struct PicksTests {
   @Test func picksSurviveRelaunching() throws {
     let stack = try stack(3, bestGuess: 1)
     let url = URL.temporaryDirectory.appending(path: "PicksTests-\(UUID().uuidString).store")
-    let picks = Picks(context: ModelContext(try container(at: url)), defaults: try emptyDefaults())
+    let picks = Picks(context: ModelContext(try container(at: url)))
     picks.setMark(.keep, of: stack.photosOldestFirst[1])
     picks.setMark(.delete, of: stack.photosOldestFirst[2])
     // Changing a mark again updates the saved pick instead of adding a second one.
     picks.setMark(.like, of: stack.photosOldestFirst[2])
 
     // A new container on the same file, like the next launch.
-    let relaunched = Picks(context: ModelContext(try container(at: url)), defaults: try emptyDefaults())
+    let relaunched = Picks(context: ModelContext(try container(at: url)))
     #expect(stack.photosOldestFirst.map { relaunched.mark(of: $0, in: stack) } == [.keep, .keep, .like])
     #expect(relaunched.pickedPhotoIDs.count == 2)
-  }
-
-  @Test func picksFromEarlierBuildsMoveOverOnce() throws {
-    let stack = try stack(3, bestGuess: 1)
-    let defaults = try emptyDefaults()
-    defaults.set(try JSONEncoder().encode(["p0": Mark.delete, "p1": Mark.keep]), forKey: "marks")
-    let store = try ModelContainer.sift(inMemory: true)
-
-    let picks = Picks(context: ModelContext(store), defaults: defaults)
-    #expect(stack.photosOldestFirst.map { picks.mark(of: $0, in: stack) } == [.delete, .keep, .keep])
-    #expect(defaults.data(forKey: "marks") == nil)
-    // Saved in SwiftData, not just read from the old key.
-    let relaunched = Picks(context: ModelContext(store), defaults: defaults)
-    #expect(relaunched.mark(of: stack.photosOldestFirst[0], in: stack) == .delete)
   }
 
   @Test func picksOfDeletedPhotosDropOut() throws {
     let stack = try stack(3, bestGuess: 1)
     let store = try ModelContainer.sift(inMemory: true)
-    let picks = Picks(context: ModelContext(store), defaults: try emptyDefaults())
+    let picks = Picks(context: ModelContext(store))
     picks.setMark(.delete, of: stack.photosOldestFirst[0])
     picks.setMark(.keep, of: stack.photosOldestFirst[1])
 
@@ -106,7 +87,7 @@ struct PicksTests {
     #expect(picks.pickedPhotoIDs == ["p1"])
     // A deleted photo's pick is gone, so it would show its suggestion again.
     #expect(picks.mark(of: stack.photosOldestFirst[0], in: stack) == .keep)
-    let relaunched = Picks(context: ModelContext(store), defaults: try emptyDefaults())
+    let relaunched = Picks(context: ModelContext(store))
     #expect(relaunched.pickedPhotoIDs == ["p1"])
   }
 }

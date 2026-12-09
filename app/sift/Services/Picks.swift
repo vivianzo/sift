@@ -1,4 +1,3 @@
-import Foundation
 import Observation
 import SwiftData
 
@@ -9,60 +8,43 @@ import SwiftData
 /// how stacks are found.
 @Observable
 final class Picks {
-  private var marksByPhoto: [PhotoMeta.ID: Mark]
+  /// Fetched once at launch, so drawing a shot reads its pick without a fetch.
+  private var picksByPhoto: [PhotoMeta.ID: SavedPick]
   @ObservationIgnored private let context: ModelContext
 
-  /// Reads the saved picks, and moves over any saved in `defaults` by earlier builds.
-  init(context: ModelContext, defaults: UserDefaults = .standard) {
+  init(context: ModelContext) {
     self.context = context
     let saved = (try? context.fetch(FetchDescriptor<SavedPick>())) ?? []
-    self.marksByPhoto = Dictionary(
-      saved.compactMap { pick in Mark(rawValue: pick.markRawValue).map { (pick.photoID, $0) } },
-      uniquingKeysWith: { first, _ in first })
-    importPicks(from: defaults)
+    self.picksByPhoto = Dictionary(saved.map { ($0.photoID, $0) }, uniquingKeysWith: { first, _ in first })
   }
 
-  /// Photos with a saved pick.
   var pickedPhotoIDs: [PhotoMeta.ID] {
-    Array(marksByPhoto.keys)
+    Array(picksByPhoto.keys)
   }
 
   func mark(of photo: PhotoMeta, in stack: Stack) -> Mark {
-    marksByPhoto[photo.id] ?? .suggestion(for: photo, in: stack)
+    picksByPhoto[photo.id]?.mark ?? .suggestion(for: photo, in: stack)
   }
 
   func setMark(_ mark: Mark, of photo: PhotoMeta) {
-    save(mark, forPhoto: photo.id)
+    if let pick = picksByPhoto[photo.id] {
+      pick.mark = mark
+    } else {
+      let pick = SavedPick(photoID: photo.id, mark: mark)
+      context.insert(pick)
+      picksByPhoto[photo.id] = pick
+    }
+    try? context.save()
   }
 
   /// Forgets picks of photos that are no longer in the library, such as ones deleted in Photos.
   func removePicks(keepingOnly existingPhotoIDs: Set<PhotoMeta.ID>) {
-    let gone = marksByPhoto.keys.filter { !existingPhotoIDs.contains($0) }
+    let gone = picksByPhoto.filter { !existingPhotoIDs.contains($0.key) }
     guard !gone.isEmpty else { return }
-    for id in gone { marksByPhoto[id] = nil }
-    try? context.delete(model: SavedPick.self, where: #Predicate { gone.contains($0.photoID) })
-    try? context.save()
-  }
-
-  private func save(_ mark: Mark, forPhoto id: PhotoMeta.ID) {
-    marksByPhoto[id] = mark
-    let existing = try? context.fetch(FetchDescriptor<SavedPick>(predicate: #Predicate { $0.photoID == id })).first
-    if let existing {
-      existing.markRawValue = mark.rawValue
-    } else {
-      context.insert(SavedPick(photoID: id, mark: mark))
+    for (id, pick) in gone {
+      context.delete(pick)
+      picksByPhoto[id] = nil
     }
     try? context.save()
-  }
-
-  /// Builds before SwiftData saved picks in `UserDefaults`. Picks already in SwiftData win.
-  private func importPicks(from defaults: UserDefaults) {
-    let key = "marks"
-    guard let data = defaults.data(forKey: key) else { return }
-    let old = (try? JSONDecoder().decode([PhotoMeta.ID: Mark].self, from: data)) ?? [:]
-    for (id, mark) in old where marksByPhoto[id] == nil {
-      save(mark, forPhoto: id)
-    }
-    defaults.removeObject(forKey: key)
   }
 }

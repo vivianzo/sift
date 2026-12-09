@@ -1,7 +1,8 @@
 import SwiftData
 
-/// The first saved format. Changing a saved model means adding a new version and a migration
-/// stage in `SiftMigrationPlan`, in the same change.
+/// The first saved format. A new version is needed only when a saved model changes: it gets its
+/// own copy of the models, the typealiases point at it, and `SiftMigrationPlan` gets a stage from
+/// the version before. Older versions stay, so SwiftData can upgrade a store from any of them.
 enum SiftSchemaV1: VersionedSchema {
   static let versionIdentifier = Schema.Version(1, 0, 0)
 

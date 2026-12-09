@@ -53,6 +53,16 @@ struct SavedStacksTests {
     #expect(ids(photoStacks.finishedStacks(for: moment)) == [["p0", "p1", "p2"], ["p120", "p121"], ["p300"]])
   }
 
+  @MainActor @Test func savingAgainReplacesTheSavedStacks() throws {
+    let context = ModelContext(try ModelContainer.sift(inMemory: true))
+    context.saveStacks(stacks, of: moment)
+    let merged = try #require(Stack(photos: Array(moment.photos.prefix(5))))
+    context.saveStacks([merged, stacks[2]], of: moment)
+    #expect(try context.fetchCount(FetchDescriptor<SavedMoment>()) == 1)
+    #expect(
+      ids(context.savedMoment(id: moment.id)?.stacks(for: moment)) == [["p0", "p1", "p2", "p120", "p121"], ["p300"]])
+  }
+
   @MainActor @Test func newStacksAreSavedAndOldMomentsForgotten() async throws {
     let store = try ModelContainer.sift(inMemory: true)
     let photoStacks = PhotoStacks(library: PhotoLibrary(), context: ModelContext(store))
