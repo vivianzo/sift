@@ -8,6 +8,7 @@ struct RootView: View {
   @Environment(PhotoLibrary.self) private var photoLibrary
   @Environment(MomentNames.self) private var momentNames
   @Environment(PhotoStacks.self) private var photoStacks
+  @Environment(Picks.self) private var picks
 
   var body: some View {
     Group {
@@ -54,6 +55,11 @@ struct RootView: View {
   private func loadPhotosIfAllowed() async {
     guard photoAccess.status == .authorized || photoAccess.status == .limited else { return }
     photoLibrary.loadRecent()
+    photoStacks.forgetMoments(otherThan: photoLibrary.moments)
+    // With limited access, photos outside the selection would look deleted.
+    if photoAccess.status == .authorized {
+      picks.removePicks(keepingOnly: photoLibrary.existingPhotoIDs(among: picks.pickedPhotoIDs))
+    }
     // Newest first, matching the Moments list.
     async let stacks: Void = photoStacks.sortMomentsIfNeeded(photoLibrary.moments.reversed())
     await momentNames.lookUp(photoLibrary.moments)
@@ -73,6 +79,6 @@ struct RootView: View {
     .environment(PhotoLibraryAccess())
     .environment(PhotoLibrary())
     .environment(MomentNames())
-    .environment(PhotoStacks(library: PhotoLibrary()))
-    .environment(Picks())
+    .environment(PhotoStacks(library: PhotoLibrary(), context: .preview))
+    .environment(Picks(context: .preview))
 }

@@ -63,5 +63,5 @@ struct MomentCard: View {
     .padding(Spacing.xl)
     .background(.canvas)
     .environment(PhotoLibrary())
-    .environment(PhotoStacks(library: PhotoLibrary()))
+    .environment(PhotoStacks(library: PhotoLibrary(), context: .preview))
 }

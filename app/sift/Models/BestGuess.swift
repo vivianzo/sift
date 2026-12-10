@@ -8,7 +8,7 @@ nonisolated struct ShotScore: Sendable {
 
 /// The shot Sift suggests keeping from a stack, and why.
 nonisolated struct BestGuess: Sendable {
-  enum Reason: String, Sendable {
+  enum Reason: String, Codable, Sendable {
     case onlyShot = "only shot"
     case sharpest
     case clearestFaces = "clearest faces"

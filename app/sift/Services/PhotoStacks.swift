@@ -1,9 +1,11 @@
 import CoreML
 import Observation
+import SwiftData
 import Vision
 
 /// Each moment's photos sorted into stacks of near-duplicates, each with a best guess, found with
-/// Vision on the device.
+/// Vision on the device. Saved with SwiftData, so a moment whose photos haven't changed gets its
+/// stacks back at launch without running Vision again.
 @Observable
 final class PhotoStacks {
   /// Oldest first. A moment's list grows while it's being sorted, as each stack is completed.
@@ -15,10 +17,12 @@ final class PhotoStacks {
   @ObservationIgnored private var featurePrintsByPhoto: [String: FeaturePrintObservation] = [:]
   @ObservationIgnored private var scoresByPhoto: [String: ShotScore] = [:]
   private let library: PhotoLibrary
+  @ObservationIgnored private let context: ModelContext
 
   /// Moments in `stacksByMoment` start out sorted, and Vision only runs for the rest.
-  init(library: PhotoLibrary, stacksByMoment: [Moment.ID: [Stack]] = [:]) {
+  init(library: PhotoLibrary, context: ModelContext, stacksByMoment: [Moment.ID: [Stack]] = [:]) {
     self.library = library
+    self.context = context
     self.stacksByMoment = stacksByMoment
   }
 
@@ -31,12 +35,27 @@ final class PhotoStacks {
     stacksByMoment[moment.id, default: []].reduce(0) { $0 + $1.photosOldestFirst.count }
   }
 
-  /// One moment at a time.
+  /// One moment at a time. Saved stacks come back first, so moments that haven't changed show
+  /// their stacks right away.
   func sortMomentsIfNeeded(_ moments: [Moment]) async {
-    for moment in moments where needsSorting(moment) {
+    let unsaved = moments.filter { needsSorting($0) && !restoreSavedStacks(of: $0) }
+    for moment in unsaved where needsSorting(moment) {
       guard !Task.isCancelled else { return }
       await sortPhotosIntoStacks(of: moment)
+      context.saveStacks(stacksByMoment[moment.id, default: []], of: moment)
     }
+  }
+
+  /// Deletes saved stacks of moments that are gone, such as ones older than the photos Sift loads.
+  func forgetMoments(otherThan moments: [Moment]) {
+    context.deleteSavedMoments(otherThan: moments)
+  }
+
+  /// False if nothing is saved for the moment, or its photos changed since.
+  private func restoreSavedStacks(of moment: Moment) -> Bool {
+    guard let stacks = context.savedMoment(id: moment.id)?.stacks(for: moment) else { return false }
+    stacksByMoment[moment.id] = stacks
+    return true
   }
 
   /// False while the moment is being sorted, or once it's sorted and its photos haven't changed.

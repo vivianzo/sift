@@ -84,8 +84,11 @@ struct MomentDetailView: View {
     MomentDetailView(moment: .previewConcert, name: "TD Garden, Boston")
   }
   .environment(PhotoLibrary())
-  .environment(PhotoStacks(library: PhotoLibrary(), stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert]))
-  .environment(Picks())
+  .environment(
+    PhotoStacks(
+      library: PhotoLibrary(), context: .preview, stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert])
+  )
+  .environment(Picks(context: .preview))
 }
 
 #Preview("Finding stacks") {
@@ -95,6 +98,6 @@ struct MomentDetailView: View {
     MomentDetailView(moment: .previewConcert, name: "TD Garden, Boston")
   }
   .environment(library)
-  .environment(PhotoStacks(library: library))
-  .environment(Picks())
+  .environment(PhotoStacks(library: library, context: .preview))
+  .environment(Picks(context: .preview))
 }

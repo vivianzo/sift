@@ -1,29 +1,50 @@
-import Foundation
 import Observation
+import SwiftData
 
 /// The user's picks: whether each shot is liked, kept, or marked delete. A shot they haven't
 /// touched shows its suggestion, which follows the stack's best guess.
 ///
-/// Saved on the device by photo ID, so picks survive relaunching the app and don't depend on
+/// Saved with SwiftData by photo ID, so picks survive relaunching the app and don't depend on
 /// how stacks are found.
 @Observable
 final class Picks {
-  private var marksByPhoto: [PhotoMeta.ID: Mark]
-  private let defaults: UserDefaults
-  private static let defaultsKey = "marks"
+  /// Fetched once at launch, so drawing a shot reads its pick without a fetch.
+  private var picksByPhoto: [PhotoMeta.ID: SavedPick]
+  @ObservationIgnored private let context: ModelContext
 
-  init(defaults: UserDefaults = .standard) {
-    self.defaults = defaults
-    let saved = defaults.data(forKey: Self.defaultsKey)
-    self.marksByPhoto = saved.flatMap { try? JSONDecoder().decode([PhotoMeta.ID: Mark].self, from: $0) } ?? [:]
+  init(context: ModelContext) {
+    self.context = context
+    let saved = (try? context.fetch(FetchDescriptor<SavedPick>())) ?? []
+    self.picksByPhoto = Dictionary(saved.map { ($0.photoID, $0) }, uniquingKeysWith: { first, _ in first })
+  }
+
+  var pickedPhotoIDs: [PhotoMeta.ID] {
+    Array(picksByPhoto.keys)
   }
 
   func mark(of photo: PhotoMeta, in stack: Stack) -> Mark {
-    marksByPhoto[photo.id] ?? .suggestion(for: photo, in: stack)
+    picksByPhoto[photo.id]?.mark ?? .suggestion(for: photo, in: stack)
   }
 
   func setMark(_ mark: Mark, of photo: PhotoMeta) {
-    marksByPhoto[photo.id] = mark
-    defaults.set(try? JSONEncoder().encode(marksByPhoto), forKey: Self.defaultsKey)
+    if let pick = picksByPhoto[photo.id] {
+      pick.mark = mark
+    } else {
+      let pick = SavedPick(photoID: photo.id, mark: mark)
+      context.insert(pick)
+      picksByPhoto[photo.id] = pick
+    }
+    try? context.save()
+  }
+
+  /// Forgets picks of photos that are no longer in the library, such as ones deleted in Photos.
+  func removePicks(keepingOnly existingPhotoIDs: Set<PhotoMeta.ID>) {
+    let gone = picksByPhoto.filter { !existingPhotoIDs.contains($0.key) }
+    guard !gone.isEmpty else { return }
+    for (id, pick) in gone {
+      context.delete(pick)
+      picksByPhoto[id] = nil
+    }
+    try? context.save()
   }
 }
