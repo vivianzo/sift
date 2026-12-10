@@ -1,8 +1,9 @@
+import SwiftData
 import SwiftUI
 
 /// A stack drawn as a pile of up to three photos, the cover on top, with a count badge. Smaller
 /// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
-/// no badge.
+/// no badge. Once sorted, the badge shows a check and how many shots were liked.
 struct StackPile: View {
   static let photoAspectRatio: CGFloat = 3 / 4
   /// For the two photos under the cover, top down.
@@ -10,13 +11,15 @@ struct StackPile: View {
 
   let stack: Stack
 
+  @Environment(Picks.self) private var picks
+
   /// The longest side a pile is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
       pile
-        .overlay(alignment: .topTrailing) { countBadge }
+        .overlay(alignment: .topTrailing) { badge }
       HStack {
         Text(stack.timeText)
         Spacer()
@@ -28,6 +31,7 @@ struct StackPile: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(String.counted(stack.photosOldestFirst.count, "similar shot")) from \(stack.timeText)")
+    .accessibilityValue(picks.isSorted(stack) ? "Sorted, \(picks.likeCount(in: stack)) liked" : "")
   }
 
   private var pile: some View {
@@ -50,28 +54,39 @@ struct StackPile: View {
       .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
   }
 
-  @ViewBuilder private var countBadge: some View {
-    if stack.photosOldestFirst.count > 1 {
-      Text("×\(stack.photosOldestFirst.count)")
-        .font(.mono)
-        .foregroundStyle(.canvas)
-        .padding(.horizontal, Spacing.xs)
-        .padding(.vertical, Spacing.xxs)
-        .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
-        .offset(x: Spacing.xs, y: -Spacing.sm)
+  @ViewBuilder private var badge: some View {
+    if picks.isSorted(stack) {
+      let likes = picks.likeCount(in: stack)
+      badgeStyle(Label(likes > 0 ? "\(likes) liked" : "Sorted", systemImage: "checkmark"))
+    } else if stack.photosOldestFirst.count > 1 {
+      badgeStyle(Text("×\(stack.photosOldestFirst.count)"))
     }
+  }
+
+  private func badgeStyle(_ content: some View) -> some View {
+    content
+      .font(.mono)
+      .foregroundStyle(.canvas)
+      .padding(.horizontal, Spacing.xs)
+      .padding(.vertical, Spacing.xxs)
+      .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
+      .offset(x: Spacing.xs, y: -Spacing.sm)
   }
 }
 
 #Preview {
   // Previews have no photo library, so thumbnails show their placeholder.
-  // 5 shots, 2 shots, and a single photo.
-  HStack(alignment: .top, spacing: Spacing.lg) {
+  // 5 shots, 2 shots, a single photo, and a sorted stack.
+  let picks = Picks(context: ModelContext(try! ModelContainer.sift(inMemory: true)))
+  picks.finishSorting(Stack.previewConcert[1])
+  return LazyVGrid(columns: [GridItem(), GridItem()], spacing: Spacing.xxl) {
     StackPile(stack: Stack.previewConcert[0])
     StackPile(stack: Stack.previewConcert[4])
     StackPile(stack: Stack.previewConcert[2])
+    StackPile(stack: Stack.previewConcert[1])
   }
   .padding(Spacing.xl)
   .background(.canvas)
   .environment(PhotoLibrary())
+  .environment(picks)
 }

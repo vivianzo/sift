@@ -30,9 +30,27 @@ final class Picks {
     if let pick = picksByPhoto[photo.id] {
       pick.mark = mark
     } else {
-      let pick = SavedPick(photoID: photo.id, mark: mark)
-      context.insert(pick)
-      picksByPhoto[photo.id] = pick
+      insertPick(mark, of: photo)
+    }
+    try? context.save()
+  }
+
+  /// Whether the user has gone through the stack, so every shot in it has a saved pick.
+  func isSorted(_ stack: Stack) -> Bool {
+    stack.photosOldestFirst.allSatisfy { picksByPhoto[$0.id] != nil }
+  }
+
+  func likeCount(in stack: Stack) -> Int {
+    stack.photosOldestFirst.count { mark(of: $0, in: stack) == .like }
+  }
+
+  /// Saves the suggestion of every shot the user didn't touch, once they've gone through the
+  /// stack. The stack then counts as sorted, and its marks stop following the best guess.
+  func finishSorting(_ stack: Stack) {
+    let untouched = stack.photosOldestFirst.filter { picksByPhoto[$0.id] == nil }
+    guard !untouched.isEmpty else { return }
+    for photo in untouched {
+      insertPick(.suggestion(for: photo, in: stack), of: photo)
     }
     try? context.save()
   }
@@ -46,5 +64,11 @@ final class Picks {
       picksByPhoto[id] = nil
     }
     try? context.save()
+  }
+
+  private func insertPick(_ mark: Mark, of photo: PhotoMeta) {
+    let pick = SavedPick(photoID: photo.id, mark: mark)
+    context.insert(pick)
+    picksByPhoto[photo.id] = pick
   }
 }
