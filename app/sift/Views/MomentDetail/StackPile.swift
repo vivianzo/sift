@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A stack drawn as a pile of up to three photos, the cover on top, with a count badge. Smaller
 /// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
-/// no badge. Once sorted, the badge shows a check and how many shots were liked.
+/// no badge. A sorted stack gets a check on the corner of its cover.
 struct StackPile: View {
   static let photoAspectRatio: CGFloat = 3 / 4
   /// For the two photos under the cover, top down.
@@ -15,11 +15,13 @@ struct StackPile: View {
 
   /// The longest side a pile is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
+  private let checkSide: CGFloat = 24
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
       pile
-        .overlay(alignment: .topTrailing) { badge }
+        .overlay(alignment: .topTrailing) { countBadge }
+        .overlay(alignment: .bottomLeading) { sortedCheck }
       HStack {
         Text(stack.timeText)
         Spacer()
@@ -54,23 +56,28 @@ struct StackPile: View {
       .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
   }
 
-  @ViewBuilder private var badge: some View {
-    if picks.isSorted(stack) {
-      let likes = picks.likeCount(in: stack)
-      badgeStyle(Label(likes > 0 ? "\(likes) liked" : "Sorted", systemImage: "checkmark"))
-    } else if stack.photosOldestFirst.count > 1 {
-      badgeStyle(Text("×\(stack.photosOldestFirst.count)"))
+  @ViewBuilder private var countBadge: some View {
+    if stack.photosOldestFirst.count > 1 {
+      Text("×\(stack.photosOldestFirst.count)")
+        .font(.mono)
+        .foregroundStyle(.canvas)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.xxs)
+        .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
+        .offset(x: Spacing.xs, y: -Spacing.sm)
     }
   }
 
-  private func badgeStyle(_ content: some View) -> some View {
-    content
-      .font(.mono)
-      .foregroundStyle(.canvas)
-      .padding(.horizontal, Spacing.xs)
-      .padding(.vertical, Spacing.xxs)
-      .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
-      .offset(x: Spacing.xs, y: -Spacing.sm)
+  @ViewBuilder private var sortedCheck: some View {
+    if picks.isSorted(stack) {
+      Image(systemName: "checkmark")
+        .font(.label)
+        .foregroundStyle(.paper)
+        .frame(width: checkSide, height: checkSide)
+        .background(.highlight, in: Circle())
+        .overlay(Circle().stroke(.paper, lineWidth: 2))
+        .offset(x: -Spacing.xs, y: Spacing.xs)
+    }
   }
 }
 
