@@ -1,16 +1,18 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found.
+/// they're found. Once shots are liked, a button at the bottom saves them to an album.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
   @Environment(Picks.self) private var picks
+  @Environment(Albums.self) private var albums
   @State private var openStack: Stack?
   @State private var pileFrames: [Stack.ID: CGRect] = [:]
   @State private var isOpenPileHidden = false
+  @State private var isSavingLikes = false
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -20,6 +22,7 @@ struct MomentDetailView: View {
         ScreenHeader(eyebrow: moment.dateText, title: name, subtitle: moment.timeRangeText)
         Banner(systemImage: "mappin.and.ellipse", title: "Why these are together.", message: moment.whyTogether())
         stackingStatus
+        savedAlbumBanner
         piles
       }
       .padding(.horizontal, Spacing.xl)
@@ -27,8 +30,18 @@ struct MomentDetailView: View {
     }
     .background(.canvas)
     .navigationBarTitleDisplayMode(.inline)
+    .safeAreaInset(edge: .bottom) { saveLikesButton }
     .task(id: moment.id) {
+      albums.loadSavedAlbum(of: moment)
       await photoStacks.sortMomentsIfNeeded([moment])
+    }
+    .sheet(isPresented: $isSavingLikes) {
+      SaveLikesSheet(
+        likeCount: likedPhotoIDs.count, momentName: name, lastAlbum: albums.savedAlbums[moment.id]?.album,
+        albums: albums.editableAlbums()
+      ) { destination, addingToFavorites in
+        try await albums.save(likedPhotoIDs, to: destination, of: moment, addingToFavorites: addingToFavorites)
+      }
     }
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
@@ -48,6 +61,42 @@ struct MomentDetailView: View {
     } else {
       ProgressBar(
         label: "Finding similar shots", done: photoStacks.sortedPhotoCount(in: moment), total: moment.photos.count)
+    }
+  }
+
+  private var likedPhotoIDs: [PhotoMeta.ID] {
+    moment.likedPhotos(picks: picks.pick(of:)).map(\.id)
+  }
+
+  /// Likes that aren't in the album the moment saved to last.
+  private var unsavedLikeCount: Int {
+    let saved = albums.savedAlbums[moment.id]?.photoIDs ?? []
+    return likedPhotoIDs.count { !saved.contains($0) }
+  }
+
+  @ViewBuilder private var savedAlbumBanner: some View {
+    if let saved = albums.savedAlbums[moment.id] {
+      Banner(
+        systemImage: "checkmark.circle",
+        title: "Saved to \u{201C}\(saved.title)\u{201D}.",
+        message: "\(String.counted(likedPhotoIDs.count { saved.photoIDs.contains($0) }, "like")) in the album.")
+    }
+  }
+
+  @ViewBuilder private var saveLikesButton: some View {
+    if unsavedLikeCount > 0 {
+      let count = String.counted(unsavedLikeCount, albums.savedAlbums[moment.id] == nil ? "like" : "new like")
+      Button {
+        isSavingLikes = true
+      } label: {
+        Text("Add \(count) to an album")
+          .font(.bodyEmphasis)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, Spacing.xs)
+      }
+      .buttonStyle(.borderedProminent)
+      .padding(.horizontal, Spacing.xl)
+      .padding(.bottom, Spacing.sm)
     }
   }
 
@@ -91,6 +140,7 @@ struct MomentDetailView: View {
       library: PhotoLibrary(), context: .preview, stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert])
   )
   .environment(Picks(context: .preview))
+  .environment(Albums(context: .preview))
 }
 
 #Preview("Finding stacks") {
@@ -102,4 +152,5 @@ struct MomentDetailView: View {
   .environment(library)
   .environment(PhotoStacks(library: library, context: .preview))
   .environment(Picks(context: .preview))
+  .environment(Albums(context: .preview))
 }
