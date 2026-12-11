@@ -44,8 +44,6 @@ final class Picks {
     stack.photosOldestFirst.count { mark(of: $0, in: stack) == .like }
   }
 
-  /// Saves the suggestion of every shot the user didn't touch, once they've gone through the
-  /// stack. The stack then counts as sorted, and its marks stop following the best guess.
   func finishSorting(_ stack: Stack) {
     let untouched = stack.photosOldestFirst.filter { picksByPhoto[$0.id] == nil }
     guard !untouched.isEmpty else { return }

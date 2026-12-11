@@ -57,12 +57,7 @@ struct StackPile: View {
 
   @ViewBuilder private var badge: some View {
     if picks.isSorted(stack) {
-      Image(systemName: "checkmark")
-        .font(.label)
-        .foregroundStyle(.paper)
-        .frame(width: checkSide, height: checkSide)
-        .background(.highlight, in: Circle())
-        .overlay(Circle().stroke(.paper, lineWidth: 2))
+      IconCircle(systemImage: "checkmark", color: .paper, fill: .highlight, side: checkSide, hasRing: true)
         .offset(x: Spacing.xs, y: -Spacing.sm)
     } else if stack.photosOldestFirst.count > 1 {
       Text("×\(stack.photosOldestFirst.count)")

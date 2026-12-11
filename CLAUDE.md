@@ -15,7 +15,7 @@ app/
   sift/
     App/           app entry point
     Views/         one folder per screen (Moments/, MomentDetail/, Vault/, ...), plus views shared across screens (PhotoThumbnail); RootView owns the tab navigation stacks
-    DesignSystem/  tokens (fonts, Radius, Spacing) and shared components (Card, ScreenHeader, StatusView, Banner, ProgressBar)
+    DesignSystem/  tokens (fonts, Radius, Spacing) and shared components (Card, ScreenHeader, StatusView, Banner, ProgressBar, IconCircle)
     Resources/     bundled files (Fonts/)
     PreviewSupport/ sample data and builders for Xcode previews
     Models/        plain data types (PhotoMeta), no PhotoKit or SwiftUI; mark them `nonisolated` so tests and background work can use them
