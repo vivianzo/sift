@@ -32,7 +32,8 @@ struct StackPile: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(String.counted(stack.photosOldestFirst.count, "similar shot")) from \(stack.timeText)")
-    .accessibilityValue(picks.isSorted(stack) ? "Sorted, \(picks.likeCount(in: stack)) liked" : "")
+    .accessibilityValue(
+      stack.isSorted(picks: picks.pick(of:)) ? "Sorted, \(stack.likeCount(picks: picks.pick(of:))) liked" : "")
   }
 
   private var pile: some View {
@@ -56,7 +57,7 @@ struct StackPile: View {
   }
 
   @ViewBuilder private var badge: some View {
-    if picks.isSorted(stack) {
+    if stack.isSorted(picks: picks.pick(of:)) {
       Badge(content: .symbol("checkmark"), color: .paper, fill: .highlight, side: badgeSide, hasRing: true)
         .offset(x: Spacing.xs, y: -Spacing.sm)
     } else if stack.photosOldestFirst.count > 1 {

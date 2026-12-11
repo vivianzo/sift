@@ -44,7 +44,7 @@ struct MomentDetailView: View {
     if let stacks = photoStacks.finishedStacks(for: moment) {
       ProgressBar(
         label: "\(String.counted(moment.photos.count, "photo")) became \(String.counted(stacks.count, "stack"))",
-        done: stacks.count(where: picks.isSorted), total: stacks.count, unit: "sorted")
+        done: stacks.count { $0.isSorted(picks: picks.pick(of:)) }, total: stacks.count, unit: "sorted")
     } else {
       ProgressBar(
         label: "Finding similar shots", done: photoStacks.sortedPhotoCount(in: moment), total: moment.photos.count)

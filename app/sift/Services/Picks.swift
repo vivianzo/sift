@@ -22,8 +22,13 @@ final class Picks {
     Array(picksByPhoto.keys)
   }
 
+  /// The mark the user chose, or nil for a shot they haven't touched.
+  func pick(of photoID: PhotoMeta.ID) -> Mark? {
+    picksByPhoto[photoID]?.mark
+  }
+
   func mark(of photo: PhotoMeta, in stack: Stack) -> Mark {
-    picksByPhoto[photo.id]?.mark ?? .suggestion(for: photo, in: stack)
+    stack.mark(of: photo, picks: pick(of:))
   }
 
   func setMark(_ mark: Mark, of photo: PhotoMeta) {
@@ -33,15 +38,6 @@ final class Picks {
       insertPick(mark, of: photo)
     }
     try? context.save()
-  }
-
-  /// Whether the user has gone through the stack, so every shot in it has a saved pick.
-  func isSorted(_ stack: Stack) -> Bool {
-    stack.photosOldestFirst.allSatisfy { picksByPhoto[$0.id] != nil }
-  }
-
-  func likeCount(in stack: Stack) -> Int {
-    stack.photosOldestFirst.count { mark(of: $0, in: stack) == .like }
   }
 
   func finishSorting(_ stack: Stack) {
