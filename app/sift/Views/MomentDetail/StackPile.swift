@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A stack drawn as a pile of up to three photos, the cover on top, with a count badge. Smaller
 /// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
-/// no badge. A sorted stack gets a check on the corner of its cover.
+/// no badge. Once sorted, a check replaces the count.
 struct StackPile: View {
   static let photoAspectRatio: CGFloat = 3 / 4
   /// For the two photos under the cover, top down.
@@ -20,8 +20,7 @@ struct StackPile: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
       pile
-        .overlay(alignment: .topTrailing) { countBadge }
-        .overlay(alignment: .bottomLeading) { sortedCheck }
+        .overlay(alignment: .topTrailing) { badge }
       HStack {
         Text(stack.timeText)
         Spacer()
@@ -56,19 +55,7 @@ struct StackPile: View {
       .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
   }
 
-  @ViewBuilder private var countBadge: some View {
-    if stack.photosOldestFirst.count > 1 {
-      Text("×\(stack.photosOldestFirst.count)")
-        .font(.mono)
-        .foregroundStyle(.canvas)
-        .padding(.horizontal, Spacing.xs)
-        .padding(.vertical, Spacing.xxs)
-        .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
-        .offset(x: Spacing.xs, y: -Spacing.sm)
-    }
-  }
-
-  @ViewBuilder private var sortedCheck: some View {
+  @ViewBuilder private var badge: some View {
     if picks.isSorted(stack) {
       Image(systemName: "checkmark")
         .font(.label)
@@ -76,7 +63,15 @@ struct StackPile: View {
         .frame(width: checkSide, height: checkSide)
         .background(.highlight, in: Circle())
         .overlay(Circle().stroke(.paper, lineWidth: 2))
-        .offset(x: -Spacing.xs, y: Spacing.xs)
+        .offset(x: Spacing.xs, y: -Spacing.sm)
+    } else if stack.photosOldestFirst.count > 1 {
+      Text("×\(stack.photosOldestFirst.count)")
+        .font(.mono)
+        .foregroundStyle(.canvas)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.xxs)
+        .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
+        .offset(x: Spacing.xs, y: -Spacing.sm)
     }
   }
 }
