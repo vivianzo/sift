@@ -47,8 +47,8 @@ struct MarkButton: View {
 
   var body: some View {
     Button(action: toggle) {
-      IconCircle(
-        systemImage: kind.systemImage, color: isOn ? .paper : .muted, fill: isOn ? kind.onColor : .paper,
+      Badge(
+        content: .symbol(kind.systemImage), color: isOn ? .paper : .muted, fill: isOn ? kind.onColor : .paper,
         side: circleSide)
     }
     .accessibilityLabel(kind.title)

@@ -15,7 +15,7 @@ struct StackPile: View {
 
   /// The longest side a pile is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
-  private let checkSide: CGFloat = 24
+  private let badgeSide: CGFloat = 24
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -57,16 +57,13 @@ struct StackPile: View {
 
   @ViewBuilder private var badge: some View {
     if picks.isSorted(stack) {
-      IconCircle(systemImage: "checkmark", color: .paper, fill: .highlight, side: checkSide, hasRing: true)
+      Badge(content: .symbol("checkmark"), color: .paper, fill: .highlight, side: badgeSide, hasRing: true)
         .offset(x: Spacing.xs, y: -Spacing.sm)
     } else if stack.photosOldestFirst.count > 1 {
-      Text("×\(stack.photosOldestFirst.count)")
-        .font(.mono)
-        .foregroundStyle(.canvas)
-        .padding(.horizontal, Spacing.xs)
-        .padding(.vertical, Spacing.xxs)
-        .background(.ink, in: RoundedRectangle(cornerRadius: Radius.small))
-        .offset(x: Spacing.xs, y: -Spacing.sm)
+      Badge(
+        content: .text("×\(stack.photosOldestFirst.count)"), color: .canvas, fill: .ink, side: badgeSide, hasRing: true
+      )
+      .offset(x: Spacing.xs, y: -Spacing.sm)
     }
   }
 }
