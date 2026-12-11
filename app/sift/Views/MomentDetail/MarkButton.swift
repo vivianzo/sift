@@ -46,16 +46,16 @@ struct MarkButton: View {
   private let tapTargetSide: CGFloat = 44
 
   var body: some View {
-    Button(kind.title, systemImage: kind.systemImage, action: toggle)
-      .labelStyle(.iconOnly)
-      .font(.label)
-      .foregroundStyle(isOn ? .paper : .muted)
-      .frame(width: circleSide, height: circleSide)
-      .background(isOn ? kind.onColor : .paper, in: Circle())
-      .frame(width: tapTargetSide, height: tapTargetSide)
-      .contentShape(Circle())
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(isOn ? .isSelected : [])
+    Button(action: toggle) {
+      Badge(
+        content: .symbol(kind.systemImage), color: isOn ? .paper : .muted, fill: isOn ? kind.onColor : .paper,
+        side: circleSide)
+    }
+    .accessibilityLabel(kind.title)
+    .frame(width: tapTargetSide, height: tapTargetSide)
+    .contentShape(Circle())
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }
 

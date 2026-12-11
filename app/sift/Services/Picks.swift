@@ -22,17 +22,29 @@ final class Picks {
     Array(picksByPhoto.keys)
   }
 
+  /// The mark the user chose, or nil for a shot they haven't touched.
+  func pick(of photoID: PhotoMeta.ID) -> Mark? {
+    picksByPhoto[photoID]?.mark
+  }
+
   func mark(of photo: PhotoMeta, in stack: Stack) -> Mark {
-    picksByPhoto[photo.id]?.mark ?? .suggestion(for: photo, in: stack)
+    stack.mark(of: photo, picks: pick(of:))
   }
 
   func setMark(_ mark: Mark, of photo: PhotoMeta) {
     if let pick = picksByPhoto[photo.id] {
       pick.mark = mark
     } else {
-      let pick = SavedPick(photoID: photo.id, mark: mark)
-      context.insert(pick)
-      picksByPhoto[photo.id] = pick
+      insertPick(mark, of: photo)
+    }
+    try? context.save()
+  }
+
+  func finishSorting(_ stack: Stack) {
+    let untouched = stack.photosOldestFirst.filter { picksByPhoto[$0.id] == nil }
+    guard !untouched.isEmpty else { return }
+    for photo in untouched {
+      insertPick(.suggestion(for: photo, in: stack), of: photo)
     }
     try? context.save()
   }
@@ -46,5 +58,11 @@ final class Picks {
       picksByPhoto[id] = nil
     }
     try? context.save()
+  }
+
+  private func insertPick(_ mark: Mark, of photo: PhotoMeta) {
+    let pick = SavedPick(photoID: photo.id, mark: mark)
+    context.insert(pick)
+    picksByPhoto[photo.id] = pick
   }
 }

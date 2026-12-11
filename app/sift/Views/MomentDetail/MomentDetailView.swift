@@ -7,6 +7,7 @@ struct MomentDetailView: View {
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
+  @Environment(Picks.self) private var picks
   @State private var openStack: Stack?
   @State private var pileFrames: [Stack.ID: CGRect] = [:]
   @State private var isOpenPileHidden = false
@@ -32,6 +33,7 @@ struct MomentDetailView: View {
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
       OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
+        picks.finishSorting(stack)
         show(nil)
       }
       .presentationBackground(.clear)
@@ -40,9 +42,9 @@ struct MomentDetailView: View {
 
   @ViewBuilder private var stackingStatus: some View {
     if let stacks = photoStacks.finishedStacks(for: moment) {
-      Text("\(String.counted(moment.photos.count, "photo")) became \(String.counted(stacks.count, "stack"))")
-        .font(.note)
-        .foregroundStyle(.muted)
+      ProgressBar(
+        label: "\(String.counted(moment.photos.count, "photo")) became \(String.counted(stacks.count, "stack"))",
+        done: stacks.count { $0.isSorted(picks: picks.pick(of:)) }, total: stacks.count, unit: "sorted")
     } else {
       ProgressBar(
         label: "Finding similar shots", done: photoStacks.sortedPhotoCount(in: moment), total: moment.photos.count)

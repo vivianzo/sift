@@ -90,4 +90,29 @@ struct PicksTests {
     let relaunched = Picks(context: ModelContext(store))
     #expect(relaunched.pickedPhotoIDs == ["p1"])
   }
+
+  @Test func finishingAStackSortsItAndKeepsItsSuggestions() throws {
+    var stack = try stack(3, bestGuess: 1)
+    let picks = try newPicks()
+    picks.setMark(.delete, of: stack.photosOldestFirst[0])
+    #expect(!stack.isSorted(picks: picks.pick(of:)))
+
+    picks.finishSorting(stack)
+    #expect(stack.isSorted(picks: picks.pick(of:)))
+    #expect(stack.photosOldestFirst.map { picks.mark(of: $0, in: stack) } == [.delete, .like, .keep])
+    #expect(stack.likeCount(picks: picks.pick(of:)) == 1)
+    // The user saw p1 suggested as the like, so a later best guess doesn't move it.
+    stack.bestGuess = BestGuess(photo: stack.photosOldestFirst[2], reasons: [.sharpest])
+    #expect(stack.photosOldestFirst.map { picks.mark(of: $0, in: stack) } == [.delete, .like, .keep])
+  }
+
+  @Test func sortedStacksStaySortedAfterRelaunching() throws {
+    let stack = try stack(3, bestGuess: 1)
+    let store = try ModelContainer.sift(inMemory: true)
+    Picks(context: ModelContext(store)).finishSorting(stack)
+
+    let relaunched = Picks(context: ModelContext(store))
+    #expect(stack.isSorted(picks: relaunched.pick(of:)))
+    #expect(stack.likeCount(picks: relaunched.pick(of:)) == 1)
+  }
 }
