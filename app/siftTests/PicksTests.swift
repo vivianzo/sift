@@ -23,7 +23,7 @@ struct PicksTests {
   /// Sift's store in a file, so a second container can read what the first saved.
   private func container(at url: URL) throws -> ModelContainer {
     try ModelContainer(
-      for: Schema(versionedSchema: SiftSchemaV1.self), migrationPlan: SiftMigrationPlan.self,
+      for: Schema(versionedSchema: SiftSchemaV2.self), migrationPlan: SiftMigrationPlan.self,
       configurations: ModelConfiguration(url: url))
   }
 

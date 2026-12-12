@@ -19,8 +19,8 @@ app/
     Resources/     bundled files (Fonts/)
     PreviewSupport/ sample data and builders for Xcode previews
     Models/        plain data types (PhotoMeta), no PhotoKit or SwiftUI; mark them `nonisolated` so tests and background work can use them
-    Services/      @Observable models for system work: PhotoLibraryAccess (permission), PhotoLibrary (photos, moments, thumbnails), MomentNames (place names), PhotoStacks (near-duplicate stacks with Vision), Picks (whether each shot is liked, kept, or marked delete)
-    Storage/       SwiftData models (SavedMoment, SavedPick) in a versioned schema (SiftSchemaV1); services save through the app's ModelContext
+    Services/      @Observable models for system work: PhotoLibraryAccess (permission), PhotoLibrary (photos, moments, thumbnails), MomentNames (place names), PhotoStacks (near-duplicate stacks with Vision), Picks (whether each shot is liked, kept, or marked delete), Albums (saving likes to albums in Photos)
+    Storage/       SwiftData models (SavedMoment, SavedPick) in a versioned schema (SiftSchemaV<n>, older versions frozen in their own files); services save through the app's ModelContext
     Assets.xcassets
   siftTests/       unit tests (Swift Testing)
   siftUITests/     UI tests, e.g. the photo permission flow (not run in CI)

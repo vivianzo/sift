@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// An opened stack: its shots scatter out of the pile into a grid over the dimmed moment, and
-/// gather back into the pile when closed. Each shot can be marked like, keep, or delete.
+/// gather back into the pile when closed. Each shot can be marked like, keep, or delete, and
+/// shots already saved to the moment's album say so.
 struct OpenStackView: View {
   let stack: Stack
+  let albumPhotoIDs: Set<PhotoMeta.ID>
   /// In screen coordinates.
   let pileFrame: CGRect
   @Binding var isPileHidden: Bool
@@ -140,8 +142,16 @@ struct OpenStackView: View {
           }
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
-          .accessibilityValue(accessibilityValue(of: mark))
+          .accessibilityValue(accessibilityValue(of: mark, isInAlbum: albumPhotoIDs.contains(photo.id)))
           .overlay(alignment: .topLeading) { bestGuessLabel(for: photo) }
+          .overlay(alignment: .topTrailing) {
+            if albumPhotoIDs.contains(photo.id) {
+              Badge(content: .text("In album"), color: .ink, fill: .paper, side: 20)
+                .padding(Spacing.xs)
+                .opacity(isOpen ? 1 : 0)
+                .accessibilityHidden(true)
+            }
+          }
           .overlay(alignment: .bottom) {
             HStack {
               markButton(.like, of: photo, current: mark)
@@ -182,12 +192,14 @@ struct OpenStackView: View {
     }
   }
 
-  private func accessibilityValue(of mark: Mark) -> String {
-    switch mark {
-    case .like: "Liked"
-    case .keep: ""
-    case .delete: "Marked delete"
-    }
+  private func accessibilityValue(of mark: Mark, isInAlbum: Bool) -> String {
+    let value =
+      switch mark {
+      case .like: "Liked"
+      case .keep: ""
+      case .delete: "Marked delete"
+      }
+    return isInAlbum ? [value, "In album"].filter { !$0.isEmpty }.joined(separator: ", ") : value
   }
 
   private func reasons(of bestGuess: BestGuess) -> some View {
@@ -294,7 +306,8 @@ private struct FlyFromPile: ViewModifier, Animatable {
 #Preview {
   // Previews have no photo library, so thumbnails show their placeholder.
   OpenStackView(
-    stack: Stack.previewConcert[0], pileFrame: CGRect(x: 20, y: 400, width: 170, height: 227),
+    stack: Stack.previewConcert[0], albumPhotoIDs: [Stack.previewConcert[0].photosOldestFirst[0].id],
+    pileFrame: CGRect(x: 20, y: 400, width: 170, height: 227),
     isPileHidden: .constant(false), close: {}
   )
   .environment(PhotoLibrary())
