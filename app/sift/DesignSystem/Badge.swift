@@ -35,7 +35,7 @@ struct Badge: View {
     case .text(let text):
       Text(text).font(.mono).padding(.horizontal, Spacing.xs)
     case .dot:
-      EmptyView()
+      Color.clear.frame(width: 0, height: 0)
     }
   }
 }
