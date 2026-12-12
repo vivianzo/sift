@@ -88,7 +88,8 @@ struct MomentDetailView: View {
 
   @ViewBuilder private var saveLikesButton: some View {
     if unsavedLikeCount > 0 {
-      let count = String.counted(unsavedLikeCount, albums.savedAlbums[moment.id] == nil ? "like" : "new like")
+      // Not "new likes": Foundation only inflects a single noun.
+      let count = String.counted(unsavedLikeCount, "like")
       Button {
         isSavingLikes = true
       } label: {
