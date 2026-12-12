@@ -53,7 +53,8 @@ struct MomentDetailView: View {
         stack: stack, albumPhotoIDs: albums.savedAlbums[moment.id]?.photoIDs ?? [],
         pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
       ) {
-        picks.finishSorting(stack)
+        // The pile slides down to the sorted ones.
+        withAnimation(.smooth) { picks.finishSorting(stack) }
         show(nil)
       }
       .presentationBackground(.clear)
@@ -107,7 +108,7 @@ struct MomentDetailView: View {
 
   private var piles: some View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
-      ForEach(photoStacks.stacksByMoment[moment.id, default: []]) { stack in
+      ForEach(photoStacks.stacksByMoment[moment.id, default: []].unsortedFirst(picks: picks.pick(of:))) { stack in
         Button {
           show(stack)
         } label: {

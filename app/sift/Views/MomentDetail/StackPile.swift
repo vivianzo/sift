@@ -1,9 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// A stack drawn as a pile of up to three photos, the cover on top, with a count badge. Smaller
-/// stacks draw what they have: two photos make a pile of two, and a single photo lies flat with
-/// no badge. Once sorted, a check replaces the count.
+/// A stack drawn as a pile of up to three photos, the cover on top. Smaller stacks draw what they
+/// have: two photos make a pile of two, and a single photo lies flat. A dot marks a stack that
+/// still needs sorting, like an unread notification.
 struct StackPile: View {
   static let photoAspectRatio: CGFloat = 3 / 4
   /// For the two photos under the cover, top down.
@@ -15,12 +15,12 @@ struct StackPile: View {
 
   /// The longest side a pile is shown at, in points. Used to request thumbnails.
   private let thumbnailSide: CGFloat = 240
-  private let badgeSide: CGFloat = 24
+  private let dotSide: CGFloat = 14
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.sm) {
       pile
-        .overlay(alignment: .topTrailing) { badge }
+        .overlay(alignment: .topTrailing) { unsortedDot }
       HStack {
         Text(stack.timeText)
         Spacer()
@@ -33,7 +33,8 @@ struct StackPile: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(String.counted(stack.photosOldestFirst.count, "similar shot")) from \(stack.timeText)")
     .accessibilityValue(
-      stack.isSorted(picks: picks.pick(of:)) ? "Sorted, \(stack.likeCount(picks: picks.pick(of:))) liked" : "")
+      stack.isSorted(picks: picks.pick(of:)) ? "Sorted, \(stack.likeCount(picks: picks.pick(of:))) liked" : "Not sorted"
+    )
   }
 
   private var pile: some View {
@@ -56,15 +57,10 @@ struct StackPile: View {
       .overlay(RoundedRectangle(cornerRadius: Radius.small).stroke(.hairline))
   }
 
-  @ViewBuilder private var badge: some View {
-    if stack.isSorted(picks: picks.pick(of:)) {
-      Badge(content: .symbol("checkmark"), color: .paper, fill: .highlight, side: badgeSide, hasRing: true)
-        .offset(x: Spacing.xs, y: -Spacing.sm)
-    } else if stack.photosOldestFirst.count > 1 {
-      Badge(
-        content: .text("×\(stack.photosOldestFirst.count)"), color: .canvas, fill: .ink, side: badgeSide, hasRing: true
-      )
-      .offset(x: Spacing.xs, y: -Spacing.sm)
+  @ViewBuilder private var unsortedDot: some View {
+    if !stack.isSorted(picks: picks.pick(of:)) {
+      Badge(content: .dot, color: .paper, fill: .highlight, side: dotSide, hasRing: true)
+        .offset(x: Spacing.xxs, y: -Spacing.xxs)
     }
   }
 }

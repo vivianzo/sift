@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// A symbol or a short text in a filled capsule, for marks and badges on photos. A symbol makes
-/// a circle, and text stretches it into a pill of the same height. A paper ring sets it apart
-/// when it sits on a photo's edge.
+/// A symbol, a short text, or nothing in a filled capsule, for marks and badges on photos. A
+/// symbol or nothing makes a circle, and text stretches it into a pill of the same height. A
+/// paper ring sets it apart when it sits on a photo's edge.
 struct Badge: View {
   enum Content {
     case symbol(String)
     case text(String)
+    case dot
   }
 
   let content: Content
@@ -33,6 +34,8 @@ struct Badge: View {
       Image(systemName: name).font(.label)
     case .text(let text):
       Text(text).font(.mono).padding(.horizontal, Spacing.xs)
+    case .dot:
+      EmptyView()
     }
   }
 }
@@ -43,6 +46,7 @@ struct Badge: View {
     Badge(content: .symbol("trash.fill"), color: .muted, fill: .paper, side: 32)
     Badge(content: .text("×7"), color: .canvas, fill: .ink, side: 24, hasRing: true)
     Badge(content: .symbol("checkmark"), color: .paper, fill: .highlight, side: 24, hasRing: true)
+    Badge(content: .dot, color: .paper, fill: .highlight, side: 14, hasRing: true)
   }
   .padding(Spacing.xl)
   .background(.dimmed)
