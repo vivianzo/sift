@@ -13,6 +13,8 @@ struct MomentDetailView: View {
   @State private var pileFrames: [Stack.ID: CGRect] = [:]
   @State private var isOpenPileHidden = false
   @State private var isSavingLikes = false
+  /// A pile that was just sorted, hidden while it moves down to the sorted ones.
+  @State private var movingStack: Stack.ID?
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -53,9 +55,16 @@ struct MomentDetailView: View {
         stack: stack, albumPhotoIDs: albums.savedAlbums[moment.id]?.photoIDs ?? [],
         pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
       ) {
-        // The pile slides down to the sorted ones.
-        withAnimation(.smooth) { picks.finishSorting(stack) }
+        let wasSorted = stack.isSorted(picks: picks.pick(of:))
         show(nil)
+        guard !wasSorted else { return picks.finishSorting(stack) }
+        // The pile fades out before the grid closes the gap, so it doesn't fly across the others.
+        withAnimation(.easeOut(duration: 0.15)) { movingStack = stack.id }
+        withAnimation(.smooth.delay(0.15)) {
+          picks.finishSorting(stack)
+        } completion: {
+          withAnimation(.easeIn(duration: 0.2)) { movingStack = nil }
+        }
       }
       .presentationBackground(.clear)
     }
@@ -123,7 +132,8 @@ struct MomentDetailView: View {
             }
         }
         .buttonStyle(.plain)
-        .opacity(openStack?.id == stack.id && isOpenPileHidden ? 0 : 1)
+        .opacity((openStack?.id == stack.id && isOpenPileHidden) || movingStack == stack.id ? 0 : 1)
+        .scaleEffect(movingStack == stack.id ? 0.9 : 1)
         .accessibilityHint("Shows every shot")
       }
     }
