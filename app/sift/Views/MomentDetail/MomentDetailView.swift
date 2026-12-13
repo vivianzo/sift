@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found. Once shots are liked, a button at the bottom saves them to an album.
+/// they're found. Once shots are liked, a button in the navigation bar saves them to an album.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
@@ -30,7 +30,11 @@ struct MomentDetailView: View {
     }
     .background(.canvas)
     .navigationBarTitleDisplayMode(.inline)
-    .safeAreaInset(edge: .bottom) { saveLikesButton }
+    .toolbar {
+      if unsavedLikeCount > 0 {
+        ToolbarItem(placement: .topBarTrailing) { saveLikesButton }
+      }
+    }
     .task(id: moment.id) {
       albums.loadSavedAlbum(of: moment)
       await photoStacks.sortMomentsIfNeeded([moment])
@@ -86,22 +90,19 @@ struct MomentDetailView: View {
     }
   }
 
-  @ViewBuilder private var saveLikesButton: some View {
-    if unsavedLikeCount > 0 {
-      // Not "new likes": Foundation only inflects a single noun.
-      let count = String.counted(unsavedLikeCount, "like")
-      Button {
-        isSavingLikes = true
-      } label: {
-        Text("Add \(count) to an album")
-          .font(.bodyEmphasis)
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, Spacing.xs)
+  private var saveLikesButton: some View {
+    Button {
+      isSavingLikes = true
+    } label: {
+      // Not a Label: toolbars show those as the icon alone.
+      HStack(spacing: Spacing.xs) {
+        Image(systemName: "heart")
+        Text("Add \(unsavedLikeCount)")
       }
-      .buttonStyle(.borderedProminent)
-      .padding(.horizontal, Spacing.xl)
-      .padding(.bottom, Spacing.sm)
+      .font(.label)
+      .padding(.horizontal, Spacing.xs)
     }
+    .accessibilityLabel("Add \(String.counted(unsavedLikeCount, "like")) to an album")
   }
 
   private var piles: some View {
