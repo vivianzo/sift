@@ -148,15 +148,7 @@ struct OpenStackView: View {
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(stack.isBestGuess(photo) ? "Best guess, \(stack.bestGuess?.reasonsText ?? "")" : "Shot")
           .accessibilityValue(accessibilityValue(of: mark, isInAlbum: albumPhotoIDs.contains(photo.id)))
-          .overlay(alignment: .topLeading) { bestGuessLabel(for: photo) }
-          .overlay(alignment: .topTrailing) {
-            if albumPhotoIDs.contains(photo.id) {
-              Badge(content: .text("In album"), color: .ink, fill: .paper, side: 20)
-                .padding(Spacing.xs)
-                .opacity(isOpen ? 1 : 0)
-                .accessibilityHidden(true)
-            }
-          }
+          .overlay(alignment: .topLeading) { labels(for: photo) }
           .overlay(alignment: .bottom) {
             HStack {
               markButton(.like, of: photo, current: mark)
@@ -176,18 +168,22 @@ struct OpenStackView: View {
       .zIndex(Double(-depth))
   }
 
-  /// The best guess badge, with its reasons under it.
-  @ViewBuilder private func bestGuessLabel(for photo: PhotoMeta) -> some View {
-    if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
-      VStack(alignment: .leading, spacing: Spacing.xxs) {
+  /// The best guess badge with its reasons, then "In album", in one column so they never overlap
+  /// on a narrow shot.
+  private func labels(for photo: PhotoMeta) -> some View {
+    VStack(alignment: .leading, spacing: Spacing.xxs) {
+      if stack.isBestGuess(photo), let bestGuess = stack.bestGuess {
         BestGuessBadge()
         reasons(of: bestGuess)
       }
-      .padding(Spacing.xs)
-      .opacity(isOpen ? 1 : 0)
-      // Read as part of the photo's label.
-      .accessibilityHidden(true)
+      if albumPhotoIDs.contains(photo.id) {
+        Badge(content: .text("In album"), color: .ink, fill: .paper, side: 20)
+      }
     }
+    .padding(Spacing.xs)
+    .opacity(isOpen ? 1 : 0)
+    // Read as part of the photo's label and value.
+    .accessibilityHidden(true)
   }
 
   private func markButton(_ kind: MarkButton.Kind, of photo: PhotoMeta, current: Mark) -> some View {
