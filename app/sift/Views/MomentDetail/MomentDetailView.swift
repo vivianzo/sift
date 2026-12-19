@@ -1,16 +1,20 @@
 import SwiftUI
 
 /// One moment: why its photos are together, and its stacks drawn as piles. Stacks show up as
-/// they're found.
+/// they're found. Once shots are liked, a button in the navigation bar saves them to an album.
 struct MomentDetailView: View {
   let moment: Moment
   let name: String
 
   @Environment(PhotoStacks.self) private var photoStacks
   @Environment(Picks.self) private var picks
+  @Environment(Albums.self) private var albums
   @State private var openStack: Stack?
   @State private var pileFrames: [Stack.ID: CGRect] = [:]
   @State private var isOpenPileHidden = false
+  @State private var isSavingLikes = false
+  /// A pile that was just sorted, hidden while it moves down to the sorted ones.
+  @State private var movingStack: Stack.ID?
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -20,6 +24,7 @@ struct MomentDetailView: View {
         ScreenHeader(eyebrow: moment.dateText, title: name, subtitle: moment.timeRangeText)
         Banner(systemImage: "mappin.and.ellipse", title: "Why these are together.", message: moment.whyTogether())
         stackingStatus
+        savedAlbumBanner
         piles
       }
       .padding(.horizontal, Spacing.xl)
@@ -27,14 +32,38 @@ struct MomentDetailView: View {
     }
     .background(.canvas)
     .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      if unsavedLikeCount > 0 {
+        ToolbarItem(placement: .topBarTrailing) { saveLikesButton }
+      }
+    }
     .task(id: moment.id) {
+      albums.loadSavedAlbum(of: moment)
       await photoStacks.sortMomentsIfNeeded([moment])
+    }
+    .sheet(isPresented: $isSavingLikes) {
+      SaveLikesSheet(
+        likeCount: likedPhotoIDs.count, momentName: name, lastAlbum: albums.savedAlbums[moment.id]?.album,
+        albums: albums.editableAlbums()
+      ) { destination, addingToFavorites in
+        try await albums.save(likedPhotoIDs, to: destination, of: moment, addingToFavorites: addingToFavorites)
+      }
     }
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
-      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
-        picks.finishSorting(stack)
+      OpenStackView(
+        stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
+      ) {
+        let wasSorted = stack.isSorted(picks: picks.pick(of:))
         show(nil)
+        guard !wasSorted else { return picks.finishSorting(stack) }
+        // The pile fades out before the grid closes the gap, so it doesn't fly across the others.
+        withAnimation(.easeOut(duration: 0.15)) { movingStack = stack.id }
+        withAnimation(.smooth.delay(0.15)) {
+          picks.finishSorting(stack)
+        } completion: {
+          withAnimation(.easeIn(duration: 0.2)) { movingStack = nil }
+        }
       }
       .presentationBackground(.clear)
     }
@@ -51,9 +80,43 @@ struct MomentDetailView: View {
     }
   }
 
+  private var likedPhotoIDs: [PhotoMeta.ID] {
+    moment.likedPhotos(picks: picks.pick(of:)).map(\.id)
+  }
+
+  /// Likes that aren't in the album the moment saved to last.
+  private var unsavedLikeCount: Int {
+    let saved = albums.savedAlbums[moment.id]?.photoIDs ?? []
+    return likedPhotoIDs.count { !saved.contains($0) }
+  }
+
+  @ViewBuilder private var savedAlbumBanner: some View {
+    if let saved = albums.savedAlbums[moment.id] {
+      Banner(
+        systemImage: "checkmark.circle",
+        title: "Saved to \u{201C}\(saved.title)\u{201D}.",
+        message: "\(String.counted(likedPhotoIDs.count { saved.photoIDs.contains($0) }, "like")) in the album.")
+    }
+  }
+
+  private var saveLikesButton: some View {
+    Button {
+      isSavingLikes = true
+    } label: {
+      // Not a Label: toolbars show those as the icon alone.
+      HStack(spacing: Spacing.xs) {
+        Image(systemName: "heart")
+        Text("Add \(unsavedLikeCount)")
+      }
+      .font(.label)
+      .padding(.horizontal, Spacing.xs)
+    }
+    .accessibilityLabel("Add \(String.counted(unsavedLikeCount, "like")) to an album")
+  }
+
   private var piles: some View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
-      ForEach(photoStacks.stacksByMoment[moment.id, default: []]) { stack in
+      ForEach(photoStacks.stacksByMoment[moment.id, default: []].unsortedFirst(picks: picks.pick(of:))) { stack in
         Button {
           show(stack)
         } label: {
@@ -68,7 +131,8 @@ struct MomentDetailView: View {
             }
         }
         .buttonStyle(.plain)
-        .opacity(openStack?.id == stack.id && isOpenPileHidden ? 0 : 1)
+        .opacity((openStack?.id == stack.id && isOpenPileHidden) || movingStack == stack.id ? 0 : 1)
+        .scaleEffect(movingStack == stack.id ? 0.9 : 1)
         .accessibilityHint("Shows every shot")
       }
     }
@@ -91,6 +155,7 @@ struct MomentDetailView: View {
       library: PhotoLibrary(), context: .preview, stacksByMoment: [Moment.previewConcert.id: Stack.previewConcert])
   )
   .environment(Picks(context: .preview))
+  .environment(Albums(context: .preview))
 }
 
 #Preview("Finding stacks") {
@@ -102,4 +167,5 @@ struct MomentDetailView: View {
   .environment(library)
   .environment(PhotoStacks(library: library, context: .preview))
   .environment(Picks(context: .preview))
+  .environment(Albums(context: .preview))
 }

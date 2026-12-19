@@ -13,6 +13,9 @@ struct OpenStackView: View {
 
   @State private var isOpen = false
   @State private var hasScattered = false
+  /// Set once the shots are back on the pile. The real pile shows from then on, and the shots
+  /// would otherwise linger over it while the cover goes away.
+  @State private var hasGathered = false
   @State private var slotFrames: [PhotoMeta.ID: CGRect] = [:]
   @State private var loadedPhotos: Set<PhotoMeta.ID> = []
   /// Seconds into the scatter and the gather. Each runs once, linearly, and every shot reads its
@@ -36,6 +39,7 @@ struct OpenStackView: View {
         header
         shotGrid
       }
+      .opacity(hasGathered ? 0 : 1)
     }
     // Like closing, the pile only goes once what replaces it is fully drawn.
     .onChange(of: isReadyToScatter) { scatter() }
@@ -115,6 +119,7 @@ struct OpenStackView: View {
     withAnimation(.linear(duration: duration)) {
       gatherTime = duration
     } completion: {
+      hasGathered = true
       isPileHidden = false
       close()
     }

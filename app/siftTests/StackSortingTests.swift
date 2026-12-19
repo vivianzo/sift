@@ -39,4 +39,12 @@ struct StackSortingTests {
     let both: [PhotoMeta.ID: Mark] = ["p2": .like]
     #expect(stack.likeCount(picks: { both[$0] }) == 2)
   }
+
+  @Test func sortedStacksGoLastInTheirOrder() throws {
+    let stacks = try (0..<4).map { i in
+      try #require(Stack(photos: [PhotoMeta(id: "s\(i)", date: start.addingTimeInterval(Double(i)), location: nil)]))
+    }
+    let picks: [PhotoMeta.ID: Mark] = ["s0": .keep, "s2": .like]
+    #expect(stacks.unsortedFirst(picks: { picks[$0] }).map(\.photosOldestFirst[0].id) == ["s1", "s3", "s0", "s2"])
+  }
 }

@@ -8,6 +8,7 @@ struct SiftApp: App {
   @State private var momentNames = MomentNames()
   @State private var photoStacks: PhotoStacks
   @State private var picks: Picks
+  @State private var albums: Albums
 
   /// Held here for the app's lifetime. Services save through its main context.
   private let store: ModelContainer
@@ -20,6 +21,7 @@ struct SiftApp: App {
     _photoLibrary = State(initialValue: library)
     _photoStacks = State(initialValue: PhotoStacks(library: library, context: store.mainContext))
     _picks = State(initialValue: Picks(context: store.mainContext))
+    _albums = State(initialValue: Albums(context: store.mainContext))
   }
 
   var body: some Scene {
@@ -30,6 +32,7 @@ struct SiftApp: App {
         .environment(momentNames)
         .environment(photoStacks)
         .environment(picks)
+        .environment(albums)
     }
   }
 }

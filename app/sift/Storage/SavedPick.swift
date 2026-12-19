@@ -1,8 +1,8 @@
 import SwiftData
 
-typealias SavedPick = SiftSchemaV1.SavedPick
+typealias SavedPick = SiftSchemaV2.SavedPick
 
-extension SiftSchemaV1 {
+extension SiftSchemaV2 {
   /// The mark the user chose for one photo. Shots they haven't touched have no saved pick.
   @Model
   final class SavedPick {

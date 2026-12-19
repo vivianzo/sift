@@ -17,3 +17,10 @@ nonisolated extension Stack {
     photosOldestFirst.count { mark(of: $0, picks: picks) == .like }
   }
 }
+
+nonisolated extension [Stack] {
+  /// Stacks still to sort, then sorted ones, each in their original order.
+  func unsortedFirst(picks: (PhotoMeta.ID) -> Mark?) -> [Stack] {
+    filter { !$0.isSorted(picks: picks) } + filter { $0.isSorted(picks: picks) }
+  }
+}
