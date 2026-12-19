@@ -52,8 +52,7 @@ struct MomentDetailView: View {
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
       OpenStackView(
-        stack: stack, albumPhotoIDs: albums.savedAlbums[moment.id]?.photoIDs ?? [],
-        pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
+        stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
       ) {
         let wasSorted = stack.isSorted(picks: picks.pick(of:))
         show(nil)
