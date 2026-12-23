@@ -1,6 +1,6 @@
 # Design notes
 
-Current direction: soft stone paper, slate ink, one dusty rose accent, and a classic serif for titles. Clean and quiet, so the photos stand out. The Figma file (Screens page) shows it; the clickable prototype (`prototype/index.html`) still uses the earlier cream and navy palette.
+Current direction: soft stone paper, slate ink, one dusty rose accent, and a classic serif for titles. Clean and quiet, so the photos stand out. The Figma file (Screens page) shows it.
 
 ## Color
 
