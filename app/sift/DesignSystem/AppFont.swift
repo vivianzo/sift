@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Bundled typefaces by PostScript name. The files are listed in `Info.plist` under `UIAppFonts`.
 enum AppFont: String, CaseIterable {
-  case serif = "InstrumentSerif-Regular"
-  case serifItalic = "InstrumentSerif-Italic"
+  case serif = "CormorantGaramond-Medium"
+  case serifItalic = "CormorantGaramond-MediumItalic"
   case sans = "Manrope-Regular"
   case sansSemiBold = "Manrope-SemiBold"
-  case mono = "DMMono-Regular"
+  case mono = "IBMPlexMono-Regular"
 }
 
 /// The type scale. Sizes scale with Dynamic Type.
