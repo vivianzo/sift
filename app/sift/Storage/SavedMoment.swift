@@ -1,9 +1,10 @@
 import Foundation
 import SwiftData
 
-typealias SavedMoment = SiftSchemaV1.SavedMoment
+typealias SavedMoment = SiftSchemaV2.SavedMoment
+typealias SavedStack = SiftSchemaV2.SavedStack
 
-extension SiftSchemaV1 {
+extension SiftSchemaV2 {
   /// A moment's photos and the stacks Vision found in them, so the stacks come back at launch
   /// instead of being found again.
   @Model
@@ -11,6 +12,10 @@ extension SiftSchemaV1 {
     @Attribute(.unique) var id: String
     var photoIDs: [String]
     var stacks: [SavedStack]
+    /// The `localIdentifier` of the Photos album its likes were last saved to.
+    var albumID: String?
+    /// That album's name when it was saved, kept if the user deletes the album in Photos.
+    var albumTitle: String?
 
     init(moment: Moment, stacks: [Stack]) {
       self.id = moment.id
@@ -58,10 +63,23 @@ extension ModelContext {
   func saveStacks(_ stacks: [Stack], of moment: Moment) {
     if let saved = savedMoment(id: moment.id) {
       saved.photoIDs = moment.photos.map(\.id)
-      saved.stacks = stacks.map(SiftSchemaV1.SavedStack.init)
+      saved.stacks = stacks.map(SavedStack.init)
     } else {
       insert(SavedMoment(moment: moment, stacks: stacks))
     }
+    try? save()
+  }
+
+  /// The album the moment's likes were last saved to, if it was saved.
+  func savedAlbum(of moment: Moment) -> (id: String, title: String)? {
+    guard let saved = savedMoment(id: moment.id), let id = saved.albumID else { return nil }
+    return (id, saved.albumTitle ?? "")
+  }
+
+  func setSavedAlbum(id: String, title: String, of moment: Moment) {
+    guard let saved = savedMoment(id: moment.id) else { return }
+    saved.albumID = id
+    saved.albumTitle = title
     try? save()
   }
 

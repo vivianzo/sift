@@ -74,4 +74,14 @@ struct SavedStacksTests {
     photoStacks.forgetMoments(otherThan: [])
     #expect(try ModelContext(store).fetchCount(FetchDescriptor<SavedMoment>()) == 0)
   }
+
+  @Test func theSavedAlbumIsKeptWhenStacksAreSavedAgain() throws {
+    let context = ModelContext(try ModelContainer.sift(inMemory: true))
+    context.saveStacks(stacks, of: moment)
+    #expect(context.savedAlbum(of: moment) == nil)
+    context.setSavedAlbum(id: "album-1", title: "TD Garden", of: moment)
+    context.saveStacks(Array(stacks.prefix(2)), of: moment)
+    #expect(context.savedAlbum(of: moment)?.id == "album-1")
+    #expect(context.savedAlbum(of: moment)?.title == "TD Garden")
+  }
 }
