@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// An opened stack: its shots scatter out of the pile into a grid over the dimmed moment, and
-/// gather back into the pile when closed. Each shot can be marked like, keep, or delete.
+/// gather back into the pile when closed. Each shot can be marked like, keep, or delete. Done
+/// marks the stack sorted; the X or a tap outside closes it as it is.
 struct OpenStackView: View {
   let stack: Stack
   /// In screen coordinates.
   let pileFrame: CGRect
   @Binding var isPileHidden: Bool
-  let close: () -> Void
+  /// True when closed with Done.
+  let close: (_ isDone: Bool) -> Void
 
   @Environment(Picks.self) private var picks
 
@@ -32,7 +34,7 @@ struct OpenStackView: View {
       Color.dimmed
         .opacity(isOpen ? 1 : 0)
         .ignoresSafeArea()
-        .onTapGesture(perform: gather)
+        .onTapGesture { gather(isDone: false) }
       VStack(spacing: Spacing.lg) {
         header
         shotGrid
@@ -59,9 +61,10 @@ struct OpenStackView: View {
       .background {
         Color.clear
           .contentShape(Rectangle())
-          .onTapGesture(perform: gather)
+          .onTapGesture { gather(isDone: false) }
       }
     }
+    .safeAreaInset(edge: .bottom) { doneButton }
     .onGeometryChange(for: CGFloat.self) {
       $0.size.height
     } action: {
@@ -89,7 +92,7 @@ struct OpenStackView: View {
           .foregroundStyle(.paper.opacity(0.7))
       }
       Spacer()
-      Button("Close", systemImage: "xmark", action: gather)
+      Button("Close", systemImage: "xmark") { gather(isDone: false) }
         .labelStyle(.iconOnly)
         .font(.bodyEmphasis)
         .foregroundStyle(.ink)
@@ -98,6 +101,22 @@ struct OpenStackView: View {
     }
     .padding(.horizontal, Spacing.xl)
     .padding(.vertical, Spacing.sm)
+    .opacity(isOpen ? 1 : 0)
+  }
+
+  private var doneButton: some View {
+    Button {
+      gather(isDone: true)
+    } label: {
+      Text("Done")
+        .font(.bodyEmphasis)
+        .foregroundStyle(.paper)
+        .padding(.horizontal, Spacing.xxxl)
+        .padding(.vertical, Spacing.md)
+        .background(.ink, in: Capsule())
+    }
+    .accessibilityHint("Marks the stack sorted")
+    .padding(.bottom, Spacing.sm)
     .opacity(isOpen ? 1 : 0)
   }
 
@@ -110,7 +129,7 @@ struct OpenStackView: View {
     withAnimation(.linear(duration: duration)) { scatterTime = duration }
   }
 
-  private func gather() {
+  private func gather(isDone: Bool) {
     guard isOpen else { return }
     let duration = Gather.totalDuration(shotCount: stack.photosOldestFirst.count)
     withAnimation(.smooth) { isOpen = false }
@@ -119,7 +138,7 @@ struct OpenStackView: View {
     } completion: {
       hasGathered = true
       isPileHidden = false
-      close()
+      close(isDone)
     }
   }
 
@@ -298,7 +317,7 @@ private struct FlyFromPile: ViewModifier, Animatable {
   // Previews have no photo library, so thumbnails show their placeholder.
   OpenStackView(
     stack: Stack.previewConcert[0], pileFrame: CGRect(x: 20, y: 400, width: 170, height: 227),
-    isPileHidden: .constant(false), close: {}
+    isPileHidden: .constant(false), close: { _ in }
   )
   .environment(PhotoLibrary())
   .environment(Picks(context: .preview))

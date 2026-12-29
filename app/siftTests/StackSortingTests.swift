@@ -45,6 +45,7 @@ struct StackSortingTests {
       try #require(Stack(photos: [PhotoMeta(id: "s\(i)", date: start.addingTimeInterval(Double(i)), location: nil)]))
     }
     let picks: [PhotoMeta.ID: Mark] = ["s0": .keep, "s2": .like]
-    #expect(stacks.unsortedFirst(picks: { picks[$0] }).map(\.photosOldestFirst[0].id) == ["s1", "s3", "s0", "s2"])
+    let ordered = stacks.unsortedFirst { $0.isSorted(picks: { picks[$0] }) }
+    #expect(ordered.map(\.photosOldestFirst[0].id) == ["s1", "s3", "s0", "s2"])
   }
 }

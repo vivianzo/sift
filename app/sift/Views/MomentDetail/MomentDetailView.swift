@@ -15,6 +15,8 @@ struct MomentDetailView: View {
   @State private var isSavingLikes = false
   /// A pile that was just sorted, hidden while it moves down to the sorted ones.
   @State private var movingStack: Stack.ID?
+  /// The open stack keeps its place until it's closed, even if marking its shots sorts it.
+  @State private var heldStack: (id: Stack.ID, isSorted: Bool)?
 
   private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.lg), count: 2)
 
@@ -41,7 +43,7 @@ struct MomentDetailView: View {
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
       OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
-        close(stack)
+        close(stack, isDone: $0)
       }
       .presentationBackground(.clear)
     }
@@ -113,9 +115,18 @@ struct MomentDetailView: View {
 
   private var piles: some View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
-      ForEach(photoStacks.stacksByMoment[moment.id, default: []].unsortedFirst(picks: picks.pick(of:))) { stack in
+      ForEach(orderedStacks) { stack in
         pile(stack)
       }
+    }
+  }
+
+  private var orderedStacks: [Stack] {
+    photoStacks.stacksByMoment[moment.id, default: []].unsortedFirst { stack in
+      if let heldStack, heldStack.id == stack.id {
+        return heldStack.isSorted
+      }
+      return stack.isSorted(picks: picks.pick(of:))
     }
   }
 
@@ -139,21 +150,34 @@ struct MomentDetailView: View {
     return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.width / StackPile.photoAspectRatio)
   }
 
-  /// A stack sorted just now fades out before the grid moves it down, so it doesn't fly across
-  /// the others.
-  private func close(_ stack: Stack) {
-    let wasSorted = stack.isSorted(picks: picks.pick(of:))
+  /// A stack that moves down once sorted fades out before the grid moves it, so it doesn't fly
+  /// across the others. One that stays in place just loses its dot.
+  private func close(_ stack: Stack, isDone: Bool) {
     show(nil)
-    guard !wasSorted else { return picks.finishSorting(stack) }
+    if isDone {
+      picks.finishSorting(stack)
+    }
+    let placeBefore = orderedStacks.firstIndex { $0.id == stack.id }
+    let isSorted = stack.isSorted(picks: picks.pick(of:))
+    let placeAfter = photoStacks.stacksByMoment[moment.id, default: []]
+      .unsortedFirst { $0.id == stack.id ? isSorted : $0.isSorted(picks: picks.pick(of:)) }
+      .firstIndex { $0.id == stack.id }
+    guard placeBefore != placeAfter else {
+      heldStack = nil
+      return
+    }
     withAnimation(.easeOut(duration: 0.15)) { movingStack = stack.id }
     withAnimation(.smooth.delay(0.15)) {
-      picks.finishSorting(stack)
+      heldStack = nil
     } completion: {
       withAnimation(.easeIn(duration: 0.2)) { movingStack = nil }
     }
   }
 
   private func show(_ stack: Stack?) {
+    if let stack {
+      heldStack = (stack.id, stack.isSorted(picks: picks.pick(of:)))
+    }
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) { openStack = stack }

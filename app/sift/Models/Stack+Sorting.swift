@@ -20,7 +20,7 @@ nonisolated extension Stack {
 
 nonisolated extension [Stack] {
   /// Stacks still to sort, then sorted ones, each in their original order.
-  func unsortedFirst(picks: (PhotoMeta.ID) -> Mark?) -> [Stack] {
-    filter { !$0.isSorted(picks: picks) } + filter { $0.isSorted(picks: picks) }
+  func unsortedFirst(isSorted: (Stack) -> Bool) -> [Stack] {
+    filter { !isSorted($0) } + filter(isSorted)
   }
 }
