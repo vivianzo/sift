@@ -32,40 +32,37 @@ struct MomentDetailView: View {
     }
     .background(.canvas)
     .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if unsavedLikeCount > 0 {
-        ToolbarItem(placement: .topBarTrailing) { saveLikesButton }
-      }
-    }
+    .toolbar { toolbar }
     .task(id: moment.id) {
       albums.loadSavedAlbum(of: moment)
       await photoStacks.sortMomentsIfNeeded([moment])
     }
-    .sheet(isPresented: $isSavingLikes) {
-      SaveLikesSheet(
-        likeCount: likedPhotoIDs.count, momentName: name, lastAlbum: albums.savedAlbums[moment.id]?.album,
-        albums: albums.editableAlbums()
-      ) { destination, addingToFavorites in
-        try await albums.save(likedPhotoIDs, to: destination, of: moment, addingToFavorites: addingToFavorites)
-      }
-    }
+    .sheet(isPresented: $isSavingLikes) { saveLikesSheet }
     // Presented without the slide-up: the shots animate out of the pile themselves.
     .fullScreenCover(item: $openStack) { stack in
-      OpenStackView(
-        stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden
-      ) {
-        let wasSorted = stack.isSorted(picks: picks.pick(of:))
-        show(nil)
-        guard !wasSorted else { return picks.finishSorting(stack) }
-        // The pile fades out before the grid closes the gap, so it doesn't fly across the others.
-        withAnimation(.easeOut(duration: 0.15)) { movingStack = stack.id }
-        withAnimation(.smooth.delay(0.15)) {
-          picks.finishSorting(stack)
-        } completion: {
-          withAnimation(.easeIn(duration: 0.2)) { movingStack = nil }
-        }
+      OpenStackView(stack: stack, pileFrame: pileFrames[stack.id] ?? .zero, isPileHidden: $isOpenPileHidden) {
+        close(stack)
       }
       .presentationBackground(.clear)
+    }
+  }
+
+  @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+    if unsavedLikeCount > 0 {
+      ToolbarItem(placement: .topBarTrailing) { saveLikesButton }
+    }
+  }
+
+  private var saveLikesSheet: some View {
+    let lastAlbum = albums.savedAlbums[moment.id]?.album
+    return SaveLikesSheet(
+      likeCount: likedPhotoIDs.count,
+      // Offers the old name again if the user deleted the album in Photos.
+      newAlbumTitle: (lastAlbum == nil ? albums.lastAlbumTitle(of: moment) : nil) ?? name,
+      lastAlbum: lastAlbum,
+      albums: albums.editableAlbums()
+    ) { destination, addingToFavorites in
+      try await albums.save(likedPhotoIDs, to: destination, of: moment, addingToFavorites: addingToFavorites)
     }
   }
 
@@ -81,7 +78,7 @@ struct MomentDetailView: View {
   }
 
   private var likedPhotoIDs: [PhotoMeta.ID] {
-    moment.likedPhotos(picks: picks.pick(of:)).map(\.id)
+    moment.photos.filter { picks.pick(of: $0.id) == .like }.map(\.id)
   }
 
   /// Likes that aren't in the album the moment saved to last.
@@ -117,24 +114,42 @@ struct MomentDetailView: View {
   private var piles: some View {
     LazyVGrid(columns: columns, spacing: Spacing.xxl) {
       ForEach(photoStacks.stacksByMoment[moment.id, default: []].unsortedFirst(picks: picks.pick(of:))) { stack in
-        Button {
-          show(stack)
-        } label: {
-          StackPile(stack: stack)
-            .onGeometryChange(for: CGRect.self) { proxy in
-              // Just the photos: they're the top of the pile, 3:4 like the shots.
-              let frame = proxy.frame(in: .global)
-              return CGRect(
-                x: frame.minX, y: frame.minY, width: frame.width, height: frame.width / StackPile.photoAspectRatio)
-            } action: { frame in
-              pileFrames[stack.id] = frame
-            }
-        }
-        .buttonStyle(.plain)
-        .opacity((openStack?.id == stack.id && isOpenPileHidden) || movingStack == stack.id ? 0 : 1)
-        .scaleEffect(movingStack == stack.id ? 0.9 : 1)
-        .accessibilityHint("Shows every shot")
+        pile(stack)
       }
+    }
+  }
+
+  private func pile(_ stack: Stack) -> some View {
+    let isHidden = (openStack?.id == stack.id && isOpenPileHidden) || movingStack == stack.id
+    return Button {
+      show(stack)
+    } label: {
+      StackPile(stack: stack)
+        .onGeometryChange(for: CGRect.self, of: Self.photosFrame) { pileFrames[stack.id] = $0 }
+    }
+    .buttonStyle(.plain)
+    .opacity(isHidden ? 0 : 1)
+    .scaleEffect(movingStack == stack.id ? 0.9 : 1)
+    .accessibilityHint("Shows every shot")
+  }
+
+  /// Just the photos: they're the top of the pile, 3:4 like the shots.
+  private static func photosFrame(_ proxy: GeometryProxy) -> CGRect {
+    let frame = proxy.frame(in: .global)
+    return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.width / StackPile.photoAspectRatio)
+  }
+
+  /// A stack sorted just now fades out before the grid moves it down, so it doesn't fly across
+  /// the others.
+  private func close(_ stack: Stack) {
+    let wasSorted = stack.isSorted(picks: picks.pick(of:))
+    show(nil)
+    guard !wasSorted else { return picks.finishSorting(stack) }
+    withAnimation(.easeOut(duration: 0.15)) { movingStack = stack.id }
+    withAnimation(.smooth.delay(0.15)) {
+      picks.finishSorting(stack)
+    } completion: {
+      withAnimation(.easeIn(duration: 0.2)) { movingStack = nil }
     }
   }
 

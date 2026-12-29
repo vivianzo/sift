@@ -1,17 +1,19 @@
 import Photos
 import SwiftUI
 
-/// Picks the album a moment's likes go to: a new one named after the moment, or one the user
-/// already has. The album the moment saved to last comes first and starts chosen. Likes already
-/// in the chosen album are skipped.
+/// Picks the album a moment's likes go to: a new one, or one the user already has. The album the
+/// moment saved to last comes first and starts chosen. Likes already in the chosen album are
+/// skipped.
 struct SaveLikesSheet: View {
   let likeCount: Int
-  let momentName: String
+  /// The name a new album starts with.
+  let newAlbumTitle: String
   let lastAlbum: PHAssetCollection?
   let albums: [PHAssetCollection]
   let save: (Albums.Destination, _ addingToFavorites: Bool) async throws -> Void
 
   @Environment(\.dismiss) private var dismiss
+  /// Remembered between saves, so it stays the way the user last set it.
   @AppStorage("addLikesToFavorites") private var addsToFavorites = false
   /// Nil for a new album.
   @State private var chosenAlbumID: String?
@@ -22,53 +24,14 @@ struct SaveLikesSheet: View {
   var body: some View {
     NavigationStack {
       List {
-        Section {
-          albumRow(id: nil) {
-            TextField("Album name", text: $newTitle)
-              .font(.bodyText)
-          }
-        } header: {
-          Text("New album")
-        }
-        if !orderedAlbums.isEmpty {
-          Section {
-            ForEach(orderedAlbums, id: \.localIdentifier) { album in
-              albumRow(id: album.localIdentifier) {
-                Text(album.localizedTitle ?? "Untitled album")
-                  .font(.bodyText)
-              }
-            }
-          } header: {
-            Text("Your albums")
-          }
-        }
-        Section {
-          Toggle("Also add to Favorites", isOn: $addsToFavorites)
-            .font(.bodyText)
-            .tint(.highlight)
-        } footer: {
-          Text("Albums link to the photos in your library, so nothing is copied.")
-        }
+        newAlbumSection
+        yourAlbumsSection
+        favoritesSection
       }
       .scrollContentBackground(.hidden)
       .background(.canvas)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .principal) {
-          Text("Save \(String.counted(likeCount, "like"))").font(.heading)
-        }
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          if isSaving {
-            ProgressView()
-          } else {
-            Button("Add", action: add)
-              .disabled(destination == nil)
-          }
-        }
-      }
+      .toolbar { toolbar }
       .alert("Couldn't save to Photos", isPresented: .constant(errorMessage != nil)) {
         Button("OK") { errorMessage = nil }
       } message: {
@@ -76,10 +39,61 @@ struct SaveLikesSheet: View {
       }
     }
     .onAppear {
-      newTitle = momentName
+      newTitle = newAlbumTitle
       chosenAlbumID = lastAlbum?.localIdentifier
     }
     .interactiveDismissDisabled(isSaving)
+  }
+
+  private var newAlbumSection: some View {
+    Section("New album") {
+      albumRow(id: nil) {
+        TextField("Album name", text: $newTitle)
+          .font(.bodyText)
+      }
+    }
+  }
+
+  @ViewBuilder private var yourAlbumsSection: some View {
+    if !orderedAlbums.isEmpty {
+      Section("Your albums") {
+        ForEach(orderedAlbums, id: \.localIdentifier) { album in
+          albumRow(id: album.localIdentifier) {
+            Text(album.localizedTitle ?? "Untitled album")
+              .font(.bodyText)
+          }
+        }
+      }
+    }
+  }
+
+  private var favoritesSection: some View {
+    Section {
+      Toggle("Also add to Favorites", isOn: $addsToFavorites)
+        .font(.bodyText)
+        .tint(.highlight)
+    } footer: {
+      Text("Albums link to the photos in your library, so nothing is copied.")
+    }
+  }
+
+  @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+    ToolbarItem(placement: .principal) {
+      Text("Save \(String.counted(likeCount, "like"))").font(.heading)
+    }
+    ToolbarItem(placement: .cancellationAction) {
+      Button("Cancel") { dismiss() }
+    }
+    ToolbarItem(placement: .confirmationAction) {
+      if isSaving {
+        ProgressView()
+      } else {
+        Button("Add") {
+          Task { await add() }
+        }
+        .disabled(destination == nil)
+      }
+    }
   }
 
   /// The last album first, then the rest in Photos' order.
@@ -90,7 +104,7 @@ struct SaveLikesSheet: View {
 
   private var destination: Albums.Destination? {
     if let chosenAlbumID {
-      return orderedAlbums.first { $0.localIdentifier == chosenAlbumID }.map { .existing($0) }
+      return .existing(albumID: chosenAlbumID)
     }
     let title = newTitle.trimmingCharacters(in: .whitespaces)
     return title.isEmpty ? nil : .new(title: title)
@@ -108,17 +122,16 @@ struct SaveLikesSheet: View {
     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
   }
 
-  private func add() {
+  /// The saving itself is in `Albums`. This only shows the spinner and any error.
+  private func add() async {
     guard let destination else { return }
     isSaving = true
-    Task {
-      do {
-        try await save(destination, addsToFavorites)
-        dismiss()
-      } catch {
-        errorMessage = error.localizedDescription
-      }
-      isSaving = false
+    defer { isSaving = false }
+    do {
+      try await save(destination, addsToFavorites)
+      dismiss()
+    } catch {
+      errorMessage = error.localizedDescription
     }
   }
 }
@@ -126,6 +139,6 @@ struct SaveLikesSheet: View {
 #Preview {
   Color.canvas
     .sheet(isPresented: .constant(true)) {
-      SaveLikesSheet(likeCount: 12, momentName: "TD Garden, Boston", lastAlbum: nil, albums: []) { _, _ in }
+      SaveLikesSheet(likeCount: 12, newAlbumTitle: "TD Garden, Boston", lastAlbum: nil, albums: []) { _, _ in }
     }
 }

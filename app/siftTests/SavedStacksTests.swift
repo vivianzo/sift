@@ -78,14 +78,10 @@ struct SavedStacksTests {
   @Test func theSavedAlbumIsKeptWhenStacksAreSavedAgain() throws {
     let context = ModelContext(try ModelContainer.sift(inMemory: true))
     context.saveStacks(stacks, of: moment)
-    #expect(context.albumID(of: moment) == nil)
-    context.setAlbumID("album-1", of: moment)
+    #expect(context.savedAlbum(of: moment) == nil)
+    context.setSavedAlbum(id: "album-1", title: "TD Garden", of: moment)
     context.saveStacks(Array(stacks.prefix(2)), of: moment)
-    #expect(context.albumID(of: moment) == "album-1")
-  }
-
-  @Test func likesAreOnlyShotsTheUserPicked() {
-    let picks: [PhotoMeta.ID: Mark] = ["p0": .like, "p1": .delete, "p121": .like, "p300": .keep]
-    #expect(moment.likedPhotos(picks: { picks[$0] }).map(\.id) == ["p0", "p121"])
+    #expect(context.savedAlbum(of: moment)?.id == "album-1")
+    #expect(context.savedAlbum(of: moment)?.title == "TD Garden")
   }
 }

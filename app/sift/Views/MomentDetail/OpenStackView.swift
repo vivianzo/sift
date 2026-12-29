@@ -13,8 +13,6 @@ struct OpenStackView: View {
 
   @State private var isOpen = false
   @State private var hasScattered = false
-  /// Set once the shots are back on the pile. The real pile shows from then on, and the shots
-  /// would otherwise linger over it while the cover goes away.
   @State private var hasGathered = false
   @State private var slotFrames: [PhotoMeta.ID: CGRect] = [:]
   @State private var loadedPhotos: Set<PhotoMeta.ID> = []

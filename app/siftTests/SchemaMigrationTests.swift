@@ -27,6 +27,7 @@ struct SchemaMigrationTests {
     #expect(moment.stacks.map(\.photoIDs) == [["p0", "p1"]])
     #expect(moment.stacks.first?.bestGuessID == "p1")
     #expect(moment.albumID == nil)
+    #expect(moment.albumTitle == nil)
     let picks = try context.fetch(FetchDescriptor<SavedPick>())
     #expect(picks.map(\.photoID) == ["p0"])
     #expect(picks.first?.mark == .delete)

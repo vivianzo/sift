@@ -15,9 +15,11 @@ final class Albums {
     }
   }
 
-  enum Destination {
+  /// Where likes go. Holds identifiers, not `PHAssetCollection`s, so it can be passed into
+  /// Photos' change block.
+  enum Destination: Sendable {
     case new(title: String)
-    case existing(PHAssetCollection)
+    case existing(albumID: String)
   }
 
   /// The album each moment's likes were last saved to, with the photos now in it. Loaded when a
@@ -31,16 +33,20 @@ final class Albums {
 
   /// Albums the user made that Sift can add photos to, in Photos' order.
   func editableAlbums() -> [PHAssetCollection] {
-    let result = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
-    return result.objects(at: IndexSet(integersIn: 0..<result.count)).filter { $0.canPerform(.addContent) }
+    let albums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
+    return allObjects(in: albums).filter { $0.canPerform(.addContent) }
   }
 
-  /// Forgets the album if the user deleted it in Photos.
+  /// The name of the album the moment saved to last, even if the user has since deleted it in
+  /// Photos.
+  func lastAlbumTitle(of moment: Moment) -> String? {
+    context.savedAlbum(of: moment)?.title
+  }
+
+  /// Leaves `savedAlbums` empty for the moment if the user deleted the album in Photos. The saved
+  /// identifier and name stay.
   func loadSavedAlbum(of moment: Moment) {
-    guard
-      let id = context.albumID(of: moment),
-      let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
-    else {
+    guard let id = context.savedAlbum(of: moment)?.id, let album = Self.album(id: id) else {
       savedAlbums[moment.id] = nil
       return
     }
@@ -52,52 +58,65 @@ final class Albums {
   func save(
     _ photoIDs: [String], to destination: Destination, of moment: Moment, addingToFavorites: Bool
   ) async throws {
-    let albumID: String
-    switch destination {
-    case .new(let title):
-      albumID = try await Self.addPhotos(photoIDs, toAlbumID: nil, newAlbumTitle: title, addingToFavorites)
-    case .existing(let album):
+    var newPhotoIDs = photoIDs
+    if case .existing(let albumID) = destination, let album = Self.album(id: albumID) {
       let alreadyIn = Self.photoIDs(in: album)
-      albumID = try await Self.addPhotos(
-        photoIDs.filter { !alreadyIn.contains($0) }, toAlbumID: album.localIdentifier, newAlbumTitle: nil,
-        addingToFavorites)
+      newPhotoIDs = photoIDs.filter { !alreadyIn.contains($0) }
     }
-    context.setAlbumID(albumID, of: moment)
+    let albumID = try await Self.addPhotos(newPhotoIDs, to: destination, addingToFavorites: addingToFavorites)
+    context.setSavedAlbum(id: albumID, title: Self.album(id: albumID)?.localizedTitle ?? "", of: moment)
     loadSavedAlbum(of: moment)
   }
 
+  private nonisolated static func album(id: String) -> PHAssetCollection? {
+    PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+  }
+
   private static func photoIDs(in album: PHAssetCollection) -> Set<String> {
-    let result = PHAsset.fetchAssets(in: album, options: nil)
-    return Set(result.objects(at: IndexSet(integersIn: 0..<result.count)).map(\.localIdentifier))
+    Set(allObjects(in: PHAsset.fetchAssets(in: album, options: nil)).map(\.localIdentifier))
   }
 
   /// Returns the album's `localIdentifier`. Photos runs the change block on its own queue, so
-  /// it's nonisolated and only takes identifiers.
+  /// this is nonisolated.
   private nonisolated static func addPhotos(
-    _ photoIDs: [String], toAlbumID albumID: String?, newAlbumTitle: String?, _ addingToFavorites: Bool
+    _ photoIDs: [String], to destination: Destination, addingToFavorites: Bool
   ) async throws -> String {
     let created = CreatedAlbum()
     try await PHPhotoLibrary.shared().performChanges {
       let assets = PHAsset.fetchAssets(withLocalIdentifiers: photoIDs, options: nil)
-      let request: PHAssetCollectionChangeRequest?
-      if let albumID {
-        let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject
-        request = album.flatMap { PHAssetCollectionChangeRequest(for: $0) }
-      } else {
-        let creation = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(
-          withTitle: newAlbumTitle ?? "")
-        created.id = creation.placeholderForCreatedAssetCollection.localIdentifier
-        request = creation
-      }
-      request?.addAssets(assets)
+      changeRequest(for: destination, created: created)?.addAssets(assets)
       if addingToFavorites {
-        assets.enumerateObjects { asset, _, _ in
-          PHAssetChangeRequest(for: asset).isFavorite = true
-        }
+        markFavorite(assets)
       }
     }
-    guard let id = albumID ?? created.id else { throw CocoaError(.fileWriteUnknown) }
-    return id
+    switch destination {
+    case .existing(let albumID):
+      return albumID
+    case .new:
+      guard let id = created.id else { throw CocoaError(.fileWriteUnknown) }
+      return id
+    }
+  }
+
+  /// Only valid inside a change block. For a new album, puts its identifier in `created`.
+  private nonisolated static func changeRequest(
+    for destination: Destination, created: CreatedAlbum
+  ) -> PHAssetCollectionChangeRequest? {
+    switch destination {
+    case .new(let title):
+      let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+      created.id = request.placeholderForCreatedAssetCollection.localIdentifier
+      return request
+    case .existing(let albumID):
+      return album(id: albumID).flatMap { PHAssetCollectionChangeRequest(for: $0) }
+    }
+  }
+
+  /// Only valid inside a change block.
+  private nonisolated static func markFavorite(_ assets: PHFetchResult<PHAsset>) {
+    assets.enumerateObjects { asset, _, _ in
+      PHAssetChangeRequest(for: asset).isFavorite = true
+    }
   }
 }
 
@@ -105,4 +124,8 @@ final class Albums {
 /// before `performChanges` returns.
 private nonisolated final class CreatedAlbum: @unchecked Sendable {
   var id: String?
+}
+
+private func allObjects<T>(in result: PHFetchResult<T>) -> [T] {
+  result.objects(at: IndexSet(integersIn: 0..<result.count))
 }

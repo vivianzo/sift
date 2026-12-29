@@ -14,6 +14,8 @@ extension SiftSchemaV2 {
     var stacks: [SavedStack]
     /// The `localIdentifier` of the Photos album its likes were last saved to.
     var albumID: String?
+    /// That album's name when it was saved, kept if the user deletes the album in Photos.
+    var albumTitle: String?
 
     init(moment: Moment, stacks: [Stack]) {
       self.id = moment.id
@@ -69,12 +71,15 @@ extension ModelContext {
   }
 
   /// The album the moment's likes were last saved to, if it was saved.
-  func albumID(of moment: Moment) -> String? {
-    savedMoment(id: moment.id)?.albumID
+  func savedAlbum(of moment: Moment) -> (id: String, title: String)? {
+    guard let saved = savedMoment(id: moment.id), let id = saved.albumID else { return nil }
+    return (id, saved.albumTitle ?? "")
   }
 
-  func setAlbumID(_ albumID: String, of moment: Moment) {
-    savedMoment(id: moment.id)?.albumID = albumID
+  func setSavedAlbum(id: String, title: String, of moment: Moment) {
+    guard let saved = savedMoment(id: moment.id) else { return }
+    saved.albumID = id
+    saved.albumTitle = title
     try? save()
   }
 
