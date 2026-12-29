@@ -1,6 +1,6 @@
 # Design notes
 
-Current direction: cream stationery, navy ink, one rose accent. Upscale but still cute. Open the prototype (`prototype/index.html`) to see it.
+Current direction: soft stone paper, slate ink, one dusty rose accent, and a classic serif for titles. Clean and quiet, so the photos stand out. The Figma file (Screens page) shows it.
 
 ## Color
 
@@ -8,36 +8,36 @@ Sift is light mode only (`UIUserInterfaceStyle` is `Light` in `app/Info.plist`),
 
 | Swift (`Color.`) | Value     | Use                                   |
 |------------------|-----------|---------------------------------------|
-| `canvas`         | `#F5F0E8` | App background (cream)                |
-| `paper`          | `#FFFDF8` | Cards                                 |
-| `ink`            | `#1E2643` | Text, primary buttons                 |
-| `highlight`      | `#C2607A` | Progress, hearts, selection, eyebrows |
-| `hairline`       | `#E4DBCD` | Hairline borders                      |
-| `muted`          | `#6F6E7C` | Secondary text                        |
-| `dimmed`         | `#77757F` at 90% | Behind an opened stack         |
-| `accentColor`    | `#1E2643` | System tint: buttons, links, tab bar  |
+| `canvas`         | `#F0F0EE` | App background (stone)                |
+| `paper`          | `#FFFFFF` | Cards                                 |
+| `ink`            | `#3A4057` | Text, primary buttons                 |
+| `highlight`      | `#B9858F` | Progress, hearts, selection, eyebrows |
+| `hairline`       | `#E0E0DC` | Hairline borders                      |
+| `muted`          | `#7A7883` | Secondary text                        |
+| `dimmed`         | `#3A4057` at 82% | Behind an opened stack         |
+| `accentColor`    | `#3A4057` | System tint: buttons, links, tab bar  |
 
 Colors live in `Assets.xcassets`. Xcode generates the Swift names, so use `.foregroundStyle(.ink)` or `Color.canvas`.
 
-Navy is the main color and rose is the accent. The palette is still open for iteration (see backlog).
+Slate is the main color and rose is the accent. Other palettes we tried are on the Explorations page in Figma.
 
 ## Type
 
-- **Instrument Serif:** headings, moment titles, numbers. Italics carry the "cute" (captions, stickers).
+- **Cormorant Garamond Medium:** headings, moment titles, numbers. Italics carry the "cute" (captions, stickers). It gets thin below about 20 pt, so keep it to titles.
 - **Manrope:** body and buttons.
-- **DM Mono:** timestamps, coordinates, counts.
+- **IBM Plex Mono:** timestamps, coordinates, counts.
 
-| Swift (`Font.`) | Face                    | Size | Scales like    |
-|-----------------|-------------------------|------|----------------|
-| `displayLarge`  | Instrument Serif        | 44   | `.largeTitle`  |
-| `display`       | Instrument Serif        | 32   | `.title`       |
-| `heading`       | Instrument Serif        | 24   | `.title2`      |
-| `headingItalic` | Instrument Serif Italic | 20   | `.title3`      |
-| `bodyText`      | Manrope Regular         | 15   | `.body`        |
-| `bodyEmphasis`  | Manrope SemiBold        | 15   | `.body`        |
-| `label`         | Manrope SemiBold        | 13   | `.subheadline` |
-| `note`          | Manrope Regular         | 12   | `.footnote`    |
-| `mono`          | DM Mono Regular         | 11   | `.caption`     |
+| Swift (`Font.`) | Face                             | Size | Scales like    |
+|-----------------|----------------------------------|------|----------------|
+| `displayLarge`  | Cormorant Garamond Medium        | 44   | `.largeTitle`  |
+| `display`       | Cormorant Garamond Medium        | 32   | `.title`       |
+| `heading`       | Cormorant Garamond Medium        | 24   | `.title2`      |
+| `headingItalic` | Cormorant Garamond Medium Italic | 20   | `.title3`      |
+| `bodyText`      | Manrope Regular                  | 15   | `.body`        |
+| `bodyEmphasis`  | Manrope SemiBold                 | 15   | `.body`        |
+| `label`         | Manrope SemiBold                 | 13   | `.subheadline` |
+| `note`          | Manrope Regular                  | 12   | `.footnote`    |
+| `mono`          | IBM Plex Mono Regular            | 11   | `.caption`     |
 
 Font files and their licenses (SIL Open Font License) are in `app/sift/Resources/Fonts/`. Each file must also be listed under `UIAppFonts` in `app/Info.plist`, or iOS won't load it.
 
